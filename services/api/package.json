@@ -2,7 +2,20 @@
   "name": "@taskflow/api",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
+  "scripts": {
+    "prisma:generate": "prisma generate",
+    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --selectProjects unit",
+    "test:integration": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --selectProjects integration",
+    "typecheck": "prisma generate && tsc --noEmit",
+    "lint": "oxlint --deny-warnings",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
+  },
   "dependencies": {
+    "@fastify/static": "10.1.10",
     "@grpc/grpc-js": "1.14.7",
     "@grpc/proto-loader": "0.8.1",
     "@nestjs/common": "12.8.0",
@@ -26,7 +39,6 @@
     "@nestjs/testing": "12.8.0",
     "@swc/core": "^1.15.0",
     "@swc/jest": "^0.2.39",
-    "@types/amqplib": "^0.10.8",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.0.0",
     "jest": "30.5.2",

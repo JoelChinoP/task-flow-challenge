@@ -1,0 +1,54 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TaskStatus {
+  PENDING
+  COMPLETED
+}
+
+model User {
+  id           String   @id @db.Uuid
+  email        String   @unique @db.VarChar(254)
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @map("created_at") @db.Timestamptz(3)
+  tasks        Task[]
+
+  @@map("users")
+}
+
+model Task {
+  id          String     @id @db.Uuid
+  ownerId     String     @map("owner_id") @db.Uuid
+  title       String     @db.VarChar(200)
+  status      TaskStatus
+  version     Int
+  createdAt   DateTime   @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @map("updated_at") @db.Timestamptz(3)
+  completedAt DateTime?  @map("completed_at") @db.Timestamptz(3)
+  owner       User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("tasks")
+}
+
+/// Events to publish. `sequence` keeps the insertion order. The migration adds a
+/// partial index over the pending rows, which this schema cannot express.
+model OutboxEvent {
+  sequence    BigInt    @id @default(autoincrement())
+  id          String    @unique @db.Uuid
+  routingKey  String    @map("routing_key") @db.VarChar(255)
+  payload     Bytes
+  createdAt   DateTime  @map("created_at") @db.Timestamptz(3)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+
+  @@map("outbox_events")
+}

@@ -1,0 +1,108 @@
+import { randomUUID } from 'node:crypto';
+import { AppError } from '../../shared/app-error.js';
+
+export const TASK_STATUSES = ['PENDING', 'COMPLETED'] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+export const MAX_TITLE_LENGTH = 200;
+
+export interface TaskProps {
+  id: string;
+  ownerId: string;
+  title: string;
+  status: TaskStatus;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+  completedAt: Date | null;
+}
+
+export type TaskEventType = 'created' | 'completed' | 'reopened' | 'deleted';
+
+/** A fact about a task, with a snapshot of the task right after it happened. */
+export interface TaskEvent {
+  id: string;
+  type: TaskEventType;
+  occurredAt: Date;
+  task: TaskProps;
+}
+
+export interface TaskChange {
+  task: Task;
+  event: TaskEvent;
+}
+
+/** Immutable. Each transition returns the new state and the event that describes it. */
+export class Task {
+  private constructor(readonly props: Readonly<TaskProps>) {}
+
+  static create(ownerId: string, title: string, now: Date): TaskChange {
+    return new Task({
+      id: randomUUID(),
+      ownerId,
+      title: parseTitle(title),
+      status: 'PENDING',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+      completedAt: null,
+    }).withEvent('created', now);
+  }
+
+  /** Rebuilds a task that was already validated when it was created. */
+  static restore(props: TaskProps): Task {
+    return new Task(props);
+  }
+
+  /** Returns null when the task already has that status: nothing happened. */
+  changeStatus(status: TaskStatus, now: Date): TaskChange | null {
+    if (status === this.props.status) return null;
+    const completed = status === 'COMPLETED';
+    return new Task({
+      ...this.props,
+      status,
+      version: this.props.version + 1,
+      updatedAt: now,
+      completedAt: completed ? now : null,
+    }).withEvent(completed ? 'completed' : 'reopened', now);
+  }
+
+  /** Deletion also takes a version, so that consumers can order it. */
+  delete(now: Date): TaskEvent {
+    return new Task({
+      ...this.props,
+      version: this.props.version + 1,
+      updatedAt: now,
+    }).withEvent('deleted', now).event;
+  }
+
+  private withEvent(type: TaskEventType, occurredAt: Date): TaskChange {
+    return { task: this, event: { id: randomUUID(), type, occurredAt, task: this.props } };
+  }
+}
+
+function parseTitle(value: string): string {
+  const title = value.trim();
+  // Counted in code points, like PostgreSQL, which also cannot store NUL.
+  const length = [...title].length;
+  if (length < 1 || length > MAX_TITLE_LENGTH || title.includes('\0')) {
+    throw new InvalidTitleError();
+  }
+  return title;
+}
+
+export class InvalidTitleError extends AppError {
+  readonly code = 'VALIDATION_ERROR';
+
+  constructor() {
+    super(`title must have between 1 and ${MAX_TITLE_LENGTH} valid characters`);
+  }
+}
+
+export class TaskNotFoundError extends AppError {
+  readonly code = 'TASK_NOT_FOUND';
+
+  constructor() {
+    super('Task not found');
+  }
+}
