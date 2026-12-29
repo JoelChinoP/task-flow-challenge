@@ -114,7 +114,8 @@ services:
     <<: *hardened
     build: { context: ., dockerfile: services/web/Dockerfile }
     ports:
-      - "${WEB_PORT:-8080}:8080"
+      # Loopback only: there is no TLS here, so passwords must not cross a network.
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
     networks: [edge]
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
