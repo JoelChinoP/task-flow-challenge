@@ -46,7 +46,7 @@ Salvo `health` y `auth`, todas exigen `Authorization: Bearer <accessToken>` y re
  "details":["title must be longer than or equal to 1 characters"]}
 ```
 
-Códigos genéricos: `VALIDATION_ERROR` (400), `UNAUTHENTICATED` (401), `NOT_FOUND` (404, ruta), `TOO_MANY_REQUESTS` (429, emitido por Nginx en `/auth`), `INTERNAL_ERROR` (500). Nginx puede devolver 502/504 sin cuerpo JSON.
+Códigos genéricos: `VALIDATION_ERROR` (400), `UNAUTHENTICATED` (401), `NOT_FOUND` (404, ruta), `TOO_MANY_REQUESTS` (429, emitido por Nginx en `/auth`), `INTERNAL_ERROR` (500), `SERVICE_UNAVAILABLE` (503, solo en `health`). Nginx puede devolver 502/504 sin cuerpo JSON.
 
 ## JWT
 
