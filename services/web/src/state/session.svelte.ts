@@ -80,12 +80,12 @@ export class SessionState {
     this.#abort = abort;
     this.#expiryTimer = setTimeout(() => this.#expire(), remaining);
     this.expired = false;
-    this.workspace = {
-      email: session.email,
-      tasks: new TasksState(api.tasks),
-      report: new ReportState(api.report),
-    };
-    void this.workspace.tasks.load();
+    const report = new ReportState(api.report);
+    const tasks = new TasksState(api.tasks, () => {
+      void report.follow(tasks.counts.PENDING, tasks.counts.COMPLETED);
+    });
+    this.workspace = { email: session.email, tasks, report };
+    void tasks.load();
   }
 
   #expire(): void {

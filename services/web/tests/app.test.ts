@@ -50,6 +50,13 @@ beforeAll(() => {
   HTMLDialogElement.prototype.close = function () {
     this.open = false;
   };
+  // Nor the Web Animations API: every animation ends at once.
+  Element.prototype.getAnimations = () => [];
+  Element.prototype.animate = () => {
+    const animation = { onfinish: () => {}, cancel: () => {} };
+    setTimeout(() => animation.onfinish());
+    return animation as unknown as Animation;
+  };
 });
 
 beforeEach(() => sessionStorage.clear());
@@ -171,6 +178,7 @@ describe('tasks', () => {
     expect(input.value).toBe('Escribir README');
 
     api.routes['POST /tasks'] = () => json(task('3', 'Escribir README'), 201);
+    api.routes['GET /tasks'] = () => items(task('3', 'Escribir README'), demo, review);
     await user.click(button('Crear tarea'));
     await taskItem('Escribir README');
     expect(input.value).toBe('');
@@ -199,13 +207,14 @@ describe('tasks', () => {
     expect(button('Completar «Preparar demo»').getAttribute('aria-disabled')).toBe('true');
     expect(button('Completar «Revisar contrato»').getAttribute('aria-disabled')).toBe('false');
 
+    api.routes['GET /tasks'] = () => items(completed(demo), review);
     reply.resolve(json(completed(demo)));
     await screen.findByRole('button', { name: 'Reabrir «Preparar demo»' });
     expect(api.count('PATCH /tasks/1')).toBe(1);
-    expect(screen.getByText('10 min')).toBeTruthy();
+    expect(screen.getByText('Resuelta en 10 min')).toBeTruthy();
 
     await user.click(screen.getByLabelText('Pendientes 1'));
-    expect(screen.queryByText('Preparar demo')).toBeNull();
+    await waitFor(() => expect(screen.queryByText('Preparar demo')).toBeNull());
     expect(screen.getByText('Revisar contrato')).toBeTruthy();
   });
 
@@ -218,21 +227,25 @@ describe('tasks', () => {
     await screen.findByText(/No se pudo cambiar «Preparar demo»/);
 
     api.routes['PATCH /tasks/1'] = () => json(completed(demo));
+    api.routes['GET /tasks'] = () => items(completed(demo), review);
     await user.click(button('Reintentar'));
     await screen.findByRole('button', { name: 'Reabrir «Preparar demo»' });
     expect(screen.queryByText(/No se pudo cambiar/)).toBeNull();
   });
 
   it('drops a task that no longer exists and says so', async () => {
-    const { user } = await openWorkspace({
+    const { api, user } = await openWorkspace({
       'PATCH /tasks/1': () => failure(404, 'TASK_NOT_FOUND'),
     });
     await taskItem('Preparar demo');
+    api.routes['GET /tasks'] = () => items(review);
     await user.click(button('Completar «Preparar demo»'));
 
     await screen.findByText(/«Preparar demo» ya no existe/);
-    expect(screen.queryByText('Preparar demo')).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Tus tareas' }));
+    await waitFor(() => expect(screen.queryByText('Preparar demo')).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Tus tareas' })),
+    );
   });
 
   it('deletes only after confirmation', async () => {
@@ -247,6 +260,7 @@ describe('tasks', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
     expect(api.count('DELETE /tasks/1')).toBe(0);
 
+    api.routes['GET /tasks'] = () => items(review);
     await user.click(button('Eliminar «Preparar demo»'));
     await user.click(button('Eliminar tarea'));
     await waitFor(() => expect(screen.queryByText('Preparar demo')).toBeNull());
@@ -254,11 +268,51 @@ describe('tasks', () => {
     expect(screen.getByText('Revisar contrato')).toBeTruthy();
   });
 
+  it('syncs in place after creating, without a loading state', async () => {
+    const list = deferred<Response>();
+    const { api, user } = await openWorkspace({
+      'POST /tasks': () => json(task('3', 'Escribir README'), 201),
+    });
+    const row = await taskItem('Preparar demo');
+    api.routes['GET /tasks'] = () => list.promise;
+    await user.type(screen.getByLabelText('Nueva tarea'), 'Escribir README{Enter}');
+    await taskItem('Escribir README');
+    expect(screen.queryByText('Cargando tareas…')).toBeNull();
+
+    // Meanwhile, another device completed one task and created a new one.
+    list.resolve(
+      items(task('4', 'Desde el móvil'), task('3', 'Escribir README'), completed(demo), review),
+    );
+    await taskItem('Desde el móvil');
+    expect(screen.getAllByText('Escribir README')).toHaveLength(1);
+    expect(button('Reabrir «Preparar demo»')).toBeTruthy();
+    expect(screen.getByText('Preparar demo')).toBe(row);
+  });
+
+  it('ignores a synced list that was requested before another change', async () => {
+    const list = deferred<Response>();
+    const { api, user } = await openWorkspace({
+      'POST /tasks': () => json(task('3', 'Escribir README'), 201),
+      'PATCH /tasks/1': () => json(completed(demo)),
+    });
+    await taskItem('Preparar demo');
+    api.routes['GET /tasks'] = () => list.promise;
+    await user.type(screen.getByLabelText('Nueva tarea'), 'Escribir README{Enter}');
+    await taskItem('Escribir README');
+    api.routes['GET /tasks'] = () => items(task('3', 'Escribir README'), completed(demo), review);
+    await user.click(button('Completar «Preparar demo»'));
+    await screen.findByRole('button', { name: 'Reabrir «Preparar demo»' });
+
+    list.resolve(items(task('3', 'Escribir README'), demo, review));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(button('Reabrir «Preparar demo»')).toBeTruthy();
+  });
+
   it('renders titles as text', async () => {
     const title = '<img src=x onerror=alert(1)>';
     await openWorkspace({ 'GET /tasks': () => items(task('1', title)) });
     await taskItem(title);
-    expect(document.querySelector('img')).toBeNull();
+    expect(document.querySelector('img[src="x"]')).toBeNull();
   });
 });
 
@@ -271,6 +325,23 @@ describe('report', () => {
 
     await waitFor(() => expect(api.count('GET /reports/summary')).toBe(2));
     expect(api.count('GET /tasks')).toBe(1);
+  });
+
+  it('updates an open report by itself after a change', async () => {
+    const { api, user } = await openWorkspace({
+      'GET /reports/summary': () => json(report({ pendingTasks: 2, completedTasks: 0 })),
+      'PATCH /tasks/1': () => json(completed(demo)),
+    });
+    await taskItem('Preparar demo');
+    await user.click(button('Generar reporte'));
+    await screen.findByText('15 min');
+
+    api.routes['GET /tasks'] = () => items(completed(demo), review);
+    api.routes['GET /reports/summary'] = () =>
+      json(report({ pendingTasks: 1, completedTasks: 1, averageResolutionSeconds: 600 }));
+    await user.click(button('Completar «Preparar demo»'));
+    await screen.findByText('10 min', undefined, { timeout: 3000 });
+    expect(api.count('GET /reports/summary')).toBe(2);
   });
 
   it('explains a null average', async () => {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Check from '@lucide/svelte/icons/check';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+  import Timer from '@lucide/svelte/icons/timer';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { Task } from '../api/types';
   import { formatDate, formatDuration } from '../lib/format';
@@ -25,7 +26,7 @@
   );
 </script>
 
-<li class="flex items-center gap-2 py-2" aria-busy={busy}>
+<div class="flex items-center gap-2 py-3">
   <button
     class="group grid size-11 shrink-0 cursor-pointer place-items-center rounded-full aria-disabled:cursor-default"
     type="button"
@@ -55,19 +56,20 @@
   </button>
 
   <div class="min-w-0 flex-1 py-1">
-    <p class={['font-semibold wrap-anywhere', completed && 'text-muted line-through']}>
+    <p class={['text-lg leading-snug font-semibold wrap-anywhere', completed && 'text-muted']}>
       {task.title}
     </p>
-    <p class="text-sm text-muted">
-      {#if resolution !== null}
-        Resuelta en
-        <strong class="font-semibold text-action">
-          {formatDuration(resolution).toLowerCase()}
-        </strong>,
+    <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+      {#if resolution === null}
+        <span class="chip bg-amber-soft text-ink">Pendiente</span>
+        <span>Creada el <time datetime={date}>{formatDate(date)}</time></span>
       {:else}
-        Creada
+        <span class="chip bg-action-soft text-action-dark">
+          <Timer size={14} aria-hidden="true" />
+          Resuelta en {formatDuration(resolution).toLowerCase()}
+        </span>
+        <time datetime={date}>{formatDate(date)}</time>
       {/if}
-      <time datetime={date}>{formatDate(date)}</time>
     </p>
   </div>
 
@@ -81,4 +83,4 @@
   >
     <Trash2 size={18} aria-hidden="true" />
   </button>
-</li>
+</div>

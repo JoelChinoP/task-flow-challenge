@@ -15,7 +15,9 @@
   --color-pine-soft: #c3d9d1;
   --color-action: #0b6452;
   --color-action-dark: #084b3d;
+  --color-action-soft: #dcefe8;
   --color-amber: #f0bd4a;
+  --color-amber-soft: #fbedc9;
   --color-danger: #a12c1c;
   --color-danger-soft: #fbeae7;
 }
@@ -60,6 +62,10 @@
 
   .field {
     @apply min-h-11 w-full rounded-lg border border-control bg-surface px-4 py-2;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold;
   }
 
   .message {

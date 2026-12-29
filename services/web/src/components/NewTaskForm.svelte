@@ -16,7 +16,7 @@
       VALIDATION_ERROR: 'El título debe tener entre 1 y 200 caracteres.',
     });
     return isOutcomeUnknown(tasks.createError)
-      ? `${reason} La tarea podría haberse guardado: recarga la lista antes de repetir.`
+      ? `${reason} La tarea podría haberse guardado: compruébalo en la lista antes de repetir.`
       : `No se creó la tarea. ${reason}`;
   });
 

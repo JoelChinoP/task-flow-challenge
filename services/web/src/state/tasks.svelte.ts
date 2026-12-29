@@ -24,22 +24,27 @@ export class TasksState {
   readonly visible = $derived(
     this.filter === 'ALL' ? this.items : this.items.filter((task) => task.status === this.filter),
   );
-  /** A list requested during a change could arrive without it, so the two never overlap. */
-  readonly canLoad = $derived(this.status !== 'loading' && !this.creating && this.busy.size === 0);
   readonly canCreate = $derived(this.status === 'ready' && !this.creating);
 
-  readonly #api: TasksApi;
+  readonly counts = $derived.by(() => {
+    const completed = this.items.filter((task) => task.status === 'COMPLETED').length;
+    return { ALL: this.items.length, PENDING: this.items.length - completed, COMPLETED: completed };
+  });
 
-  constructor(api: TasksApi) {
+  readonly #api: TasksApi;
+  readonly #onsync: () => void;
+  /** Grows when a change starts and when it ends, to spot lists that may not include it. */
+  #changes = 0;
+
+  constructor(api: TasksApi, onsync: () => void) {
     this.#api = api;
+    this.#onsync = onsync;
   }
 
   async load(): Promise<void> {
-    if (!this.canLoad) return;
+    if (this.status === 'loading') return;
     this.status = 'loading';
     this.loadError = null;
-    this.createError = null;
-    this.notice = null;
     try {
       this.items = await this.#api.list();
       this.status = 'ready';
@@ -49,14 +54,32 @@ export class TasksState {
     }
   }
 
+  /**
+   * Brings the list up to date without a loading state. Rows are keyed by id, so only what
+   * differs from the server changes on screen.
+   */
+  async sync(): Promise<void> {
+    if (this.status !== 'ready') return;
+    const changes = this.#changes;
+    try {
+      const items = await this.#api.list();
+      const outdated = changes !== this.#changes || this.creating || this.busy.size > 0;
+      if (!outdated) this.items = items;
+    } catch {
+      // The current list is still valid; the next sync will try again.
+    }
+    this.#onsync();
+  }
+
   /** Resolves to whether the task was created, so the form knows if it can clear the title. */
   async create(title: string): Promise<boolean> {
     if (!this.canCreate) return false;
     this.creating = true;
+    this.#changes++;
     this.createError = null;
     try {
       const task = await this.#api.create(title);
-      this.items = [task, ...this.items];
+      this.items = [task, ...this.items.filter((item) => item.id !== task.id)];
       if (this.filter === 'COMPLETED') this.filter = 'ALL';
       this.announcement = `Tarea creada: ${task.title}`;
       return true;
@@ -65,6 +88,8 @@ export class TasksState {
       return false;
     } finally {
       this.creating = false;
+      this.#changes++;
+      void this.sync();
     }
   }
 
@@ -95,6 +120,7 @@ export class TasksState {
   async #change(task: Task, apply: () => Promise<void>, retry: () => Promise<void>): Promise<void> {
     if (this.status !== 'ready' || this.busy.has(task.id)) return;
     this.busy.add(task.id);
+    this.#changes++;
     this.notice = null;
     try {
       await apply();
@@ -108,6 +134,8 @@ export class TasksState {
       }
     } finally {
       this.busy.delete(task.id);
+      this.#changes++;
+      void this.sync();
     }
   }
 

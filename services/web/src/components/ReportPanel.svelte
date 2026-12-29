@@ -94,6 +94,8 @@
     {action}
   </button>
   <p class="mt-3 text-sm text-pine-soft">
-    Los cambios recientes pueden tardar unos segundos en aparecer en las métricas.
+    {report.current
+      ? 'Se actualiza solo, unos segundos después de cada cambio.'
+      : 'Después se actualizará solo con cada cambio.'}
   </p>
 </section>

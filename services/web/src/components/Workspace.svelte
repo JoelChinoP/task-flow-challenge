@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LogOut from '@lucide/svelte/icons/log-out';
   import type { Workspace } from '../state/session.svelte';
   import ReportPanel from './ReportPanel.svelte';
   import TasksPanel from './TasksPanel.svelte';
@@ -6,16 +7,27 @@
   let { workspace, onlogout }: { workspace: Workspace; onlogout: () => void } = $props();
 </script>
 
+<!-- Picks up changes made in another tab or device. -->
+<svelte:window onfocus={() => workspace.tasks.sync()} />
+
 <div class="split">
-  <div class="mx-auto w-full max-w-3xl px-4 pb-12 sm:px-8">
-    <header class="flex items-center justify-between gap-4 py-5">
-      <div class="min-w-0">
-        <h1 class="text-xl font-bold">TaskFlow</h1>
-        <p class="truncate text-sm text-muted" title={workspace.email}>{workspace.email}</p>
+  <div class="min-w-0">
+    <header class="sticky top-0 z-10 border-b border-line bg-surface">
+      <div class="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3 sm:px-8">
+        <img src="/favicon.svg" alt="" width="40" height="40" />
+        <div class="min-w-0 flex-1">
+          <h1 class="leading-tight font-bold">TaskFlow</h1>
+          <p class="truncate text-sm text-muted" title={workspace.email}>{workspace.email}</p>
+        </div>
+        <button class="btn btn-quiet shrink-0" type="button" onclick={onlogout}>
+          <LogOut size={18} aria-hidden="true" />
+          Cerrar sesión
+        </button>
       </div>
-      <button class="btn btn-quiet shrink-0" type="button" onclick={onlogout}>Cerrar sesión</button>
     </header>
-    <main class="pt-6 lg:pt-10"><TasksPanel tasks={workspace.tasks} /></main>
+    <main class="mx-auto max-w-3xl px-4 pt-8 pb-12 sm:px-8 lg:pt-12">
+      <TasksPanel tasks={workspace.tasks} />
+    </main>
   </div>
   <aside class="bg-pine text-white"><ReportPanel report={workspace.report} /></aside>
 </div>

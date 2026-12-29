@@ -1,6 +1,8 @@
 <script lang="ts">
-  import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import { onMount, tick } from 'svelte';
+  import { flip } from 'svelte/animate';
+  import { prefersReducedMotion } from 'svelte/motion';
+  import { slide } from 'svelte/transition';
   import { describeError } from '../lib/messages';
   import type { TaskFilter, TasksState } from '../state/tasks.svelte';
   import DeleteDialog from './DeleteDialog.svelte';
@@ -21,11 +23,14 @@
     COMPLETED: 'Todavía no has completado ninguna tarea.',
   };
 
-  const counts = $derived.by(() => {
-    const completed = tasks.items.filter((task) => task.status === 'COMPLETED').length;
-    const all = tasks.items.length;
-    return { ALL: all, PENDING: all - completed, COMPLETED: completed };
+  const summary = $derived.by(() => {
+    const { ALL, PENDING } = tasks.counts;
+    if (tasks.status !== 'ready' || ALL === 0) return 'Organiza lo que tienes por hacer.';
+    if (PENDING === 0) return 'Todo al día. No te queda nada pendiente.';
+    return `Te ${PENDING === 1 ? 'queda' : 'quedan'} ${PENDING} de ${ALL} por resolver.`;
   });
+
+  const motion = { duration: prefersReducedMotion.current ? 0 : 220 };
 
   let heading: HTMLHeadingElement | null = null;
   let dialog: DeleteDialog;
@@ -33,7 +38,7 @@
   onMount(() => heading?.focus());
 
   /** The control that started an action may be gone once it ends; do not leave focus nowhere. */
-  async function keepFocus(action: Promise<void>) {
+  async function keepFocus(action?: Promise<void>) {
     await tick();
     recoverFocus();
     await action;
@@ -47,26 +52,15 @@
 </script>
 
 <section aria-labelledby="tasks-heading">
-  <div class="mb-8 flex items-center justify-between gap-4">
-    <h2
-      class="text-4xl font-bold tracking-tight"
-      id="tasks-heading"
-      tabindex="-1"
-      bind:this={heading}
-    >
-      Tus tareas
-    </h2>
-    <button
-      class="btn btn-quiet max-sm:px-3"
-      type="button"
-      title="Recargar"
-      aria-disabled={!tasks.canLoad}
-      onclick={() => tasks.load()}
-    >
-      <RefreshCw size={18} aria-hidden="true" />
-      <span class="max-sm:sr-only">Recargar</span>
-    </button>
-  </div>
+  <h2
+    class="text-4xl font-bold tracking-tight"
+    id="tasks-heading"
+    tabindex="-1"
+    bind:this={heading}
+  >
+    Tus tareas
+  </h2>
+  <p class="mt-1 mb-8 text-lg text-muted">{summary}</p>
 
   <NewTaskForm {tasks} />
 
@@ -79,7 +73,7 @@
         <input class="sr-only" type="radio" name="filter" {value} bind:group={tasks.filter} />
         {label}
         {#if tasks.status === 'ready'}
-          <span class="text-sm font-normal tabular-nums">{counts[value]}</span>
+          <span class="text-sm font-normal tabular-nums">{tasks.counts[value]}</span>
         {/if}
       </label>
     {/each}
@@ -128,14 +122,21 @@
   {:else}
     <ul class="divide-y divide-line rounded-2xl bg-surface px-2 sm:px-3">
       {#each tasks.visible as task (task.id)}
-        <TaskItem
-          {task}
-          busy={tasks.busy.has(task.id)}
-          ontoggle={() =>
-            keepFocus(tasks.setStatus(task, task.status === 'PENDING' ? 'COMPLETED' : 'PENDING'))
-          }
-          ondelete={() => dialog.open(task)}
-        />
+        <li
+          aria-busy={tasks.busy.has(task.id)}
+          animate:flip={motion}
+          transition:slide={motion}
+          onoutroend={() => keepFocus()}
+        >
+          <TaskItem
+            {task}
+            busy={tasks.busy.has(task.id)}
+            ontoggle={() =>
+              keepFocus(tasks.setStatus(task, task.status === 'PENDING' ? 'COMPLETED' : 'PENDING'))
+            }
+            ondelete={() => dialog.open(task)}
+          />
+        </li>
       {/each}
     </ul>
   {/if}
