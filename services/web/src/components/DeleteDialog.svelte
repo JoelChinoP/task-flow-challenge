@@ -23,7 +23,7 @@
 </script>
 
 <dialog
-  class="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg bg-surface p-6 text-ink backdrop:bg-pine/60"
+  class="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-6 text-ink backdrop:bg-pine/60"
   aria-labelledby="delete-heading"
   aria-describedby="delete-description"
   bind:this={dialog}

@@ -1,8 +1,8 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/schibsted-grotesk';
 
 @theme {
-  --font-sans:
-    Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', 'Source Sans Pro', sans-serif;
+  --font-sans: 'Schibsted Grotesk Variable', sans-serif;
 
   --color-canvas: #eff4f2;
   --color-surface: #ffffff;
@@ -11,6 +11,7 @@
   --color-ink: #16302a;
   --color-muted: #4b5f58;
   --color-pine: #12372f;
+  --color-pine-line: #2c574c;
   --color-pine-soft: #c3d9d1;
   --color-action: #0b6452;
   --color-action-dark: #084b3d;
@@ -35,9 +36,14 @@
 }
 
 @layer components {
+  /* Same split before and after signing in: the dark panel stays in place and becomes the report. */
+  .split {
+    @apply min-h-dvh lg:grid lg:grid-cols-[minmax(0,1fr)_25rem];
+  }
+
   /* Busy buttons use aria-disabled instead of disabled so they keep keyboard focus. */
   .btn {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md px-4 py-2 font-semibold aria-disabled:cursor-default aria-disabled:opacity-60;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2 font-semibold aria-disabled:cursor-default aria-disabled:opacity-60;
   }
 
   .btn-primary {
@@ -53,11 +59,11 @@
   }
 
   .field {
-    @apply min-h-11 w-full rounded-md border border-control bg-surface px-3 py-2;
+    @apply min-h-11 w-full rounded-lg border border-control bg-surface px-4 py-2;
   }
 
   .message {
-    @apply rounded-md border-l-4 px-4 py-3;
+    @apply rounded-lg border px-4 py-3;
   }
 
   .message-error {

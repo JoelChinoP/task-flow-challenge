@@ -32,7 +32,7 @@
 </script>
 
 <form bind:this={form} onsubmit={submit} aria-busy={tasks.creating}>
-  <label class="mb-1 block font-semibold" for="title">Nueva tarea</label>
+  <label class="mb-2 block font-semibold" for="title">Nueva tarea</label>
   <div class="flex flex-col gap-3 sm:flex-row">
     <input
       class="field"

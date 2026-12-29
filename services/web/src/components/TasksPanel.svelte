@@ -21,6 +21,12 @@
     COMPLETED: 'Todavía no has completado ninguna tarea.',
   };
 
+  const counts = $derived.by(() => {
+    const completed = tasks.items.filter((task) => task.status === 'COMPLETED').length;
+    const all = tasks.items.length;
+    return { ALL: all, PENDING: all - completed, COMPLETED: completed };
+  });
+
   let heading: HTMLHeadingElement | null = null;
   let dialog: DeleteDialog;
 
@@ -41,35 +47,40 @@
 </script>
 
 <section aria-labelledby="tasks-heading">
-  <div class="mb-5 flex items-center justify-between gap-4">
-    <h2 class="text-3xl font-bold" id="tasks-heading" tabindex="-1" bind:this={heading}>
+  <div class="mb-8 flex items-center justify-between gap-4">
+    <h2
+      class="text-4xl font-bold tracking-tight"
+      id="tasks-heading"
+      tabindex="-1"
+      bind:this={heading}
+    >
       Tus tareas
     </h2>
     <button
-      class="btn btn-quiet"
+      class="btn btn-quiet max-sm:px-3"
       type="button"
+      title="Recargar"
       aria-disabled={!tasks.canLoad}
       onclick={() => tasks.load()}
     >
       <RefreshCw size={18} aria-hidden="true" />
-      Recargar
+      <span class="max-sm:sr-only">Recargar</span>
     </button>
   </div>
 
   <NewTaskForm {tasks} />
 
-  <fieldset class="mt-6 mb-4 flex flex-wrap gap-x-5">
+  <fieldset class="mt-8 mb-3 flex flex-wrap gap-1">
     <legend class="sr-only">Filtrar tareas</legend>
     {#each FILTERS as { value, label } (value)}
-      <label class="flex min-h-11 cursor-pointer items-center gap-2">
-        <input
-          class="size-4 accent-action"
-          type="radio"
-          name="filter"
-          {value}
-          bind:group={tasks.filter}
-        />
+      <label
+        class="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-2.5 font-semibold text-muted hover:text-ink has-checked:bg-ink has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-action max-sm:text-sm sm:px-4"
+      >
+        <input class="sr-only" type="radio" name="filter" {value} bind:group={tasks.filter} />
         {label}
+        {#if tasks.status === 'ready'}
+          <span class="text-sm font-normal tabular-nums">{counts[value]}</span>
+        {/if}
       </label>
     {/each}
   </fieldset>
@@ -111,9 +122,11 @@
   {:else if tasks.status !== 'ready'}
     <p class="py-8 text-muted" role="status">Cargando tareas…</p>
   {:else if tasks.visible.length === 0}
-    <p class="py-8 text-muted">{EMPTY[tasks.filter]}</p>
+    <p class="rounded-2xl border-2 border-dashed border-line px-6 py-12 text-center text-muted">
+      {EMPTY[tasks.filter]}
+    </p>
   {:else}
-    <ul class="divide-y divide-line border-y border-line">
+    <ul class="divide-y divide-line rounded-2xl bg-surface px-2 sm:px-3">
       {#each tasks.visible as task (task.id)}
         <TaskItem
           {task}

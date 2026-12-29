@@ -202,8 +202,9 @@ describe('tasks', () => {
     reply.resolve(json(completed(demo)));
     await screen.findByRole('button', { name: 'Reabrir «Preparar demo»' });
     expect(api.count('PATCH /tasks/1')).toBe(1);
+    expect(screen.getByText('10 min')).toBeTruthy();
 
-    await user.click(screen.getByLabelText('Pendientes'));
+    await user.click(screen.getByLabelText('Pendientes 1'));
     expect(screen.queryByText('Preparar demo')).toBeNull();
     expect(screen.getByText('Revisar contrato')).toBeTruthy();
   });

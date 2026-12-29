@@ -275,6 +275,9 @@ importers:
 
   services/web:
     devDependencies:
+      '@fontsource-variable/schibsted-grotesk':
+        specifier: 6.0.1
+        version: 6.0.1
       '@lucide/svelte':
         specifier: 1.96.0
         version: 1.96.0(svelte@5.63.0)
@@ -559,6 +562,9 @@ packages:
 
   '@fastify/static@10.1.10':
     resolution: {integrity: sha512-CGwOoZiKg5m4SAqeiS8bzCSKDa71DMFQ7QeVsuWBOrfFu32DpVZWFFb0cpEg7e54YK6HZZsl4g/wfoKMnRQMUw==}
+
+  '@fontsource-variable/schibsted-grotesk@6.0.1':
+    resolution: {integrity: sha512-zFRV+tYg8CNX9I22UvAG/RGOj+oeobfH2DeyVcyoDWvsiXXjpPx/hs0glx5LDWc3kAB99RvncrB5gG2yJfv+pw==}
 
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
@@ -4274,6 +4280,8 @@ snapshots:
       fastify-plugin: 6.0.1
       fastq: 1.20.5
       glob: 14.0.9
+
+  '@fontsource-variable/schibsted-grotesk@6.0.1': {}
 
   '@grpc/grpc-js@1.14.7':
     dependencies:

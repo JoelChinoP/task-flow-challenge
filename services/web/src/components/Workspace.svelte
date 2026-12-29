@@ -6,17 +6,16 @@
   let { workspace, onlogout }: { workspace: Workspace; onlogout: () => void } = $props();
 </script>
 
-<div class="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
-  <header class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-5">
-    <h1 class="text-xl font-bold">TaskFlow</h1>
-    <div class="flex w-full min-w-0 items-center justify-between gap-4 sm:w-auto">
-      <span class="min-w-0 truncate text-muted" title={workspace.email}>{workspace.email}</span>
+<div class="split">
+  <div class="mx-auto w-full max-w-3xl px-4 pb-12 sm:px-8">
+    <header class="flex items-center justify-between gap-4 py-5">
+      <div class="min-w-0">
+        <h1 class="text-xl font-bold">TaskFlow</h1>
+        <p class="truncate text-sm text-muted" title={workspace.email}>{workspace.email}</p>
+      </div>
       <button class="btn btn-quiet shrink-0" type="button" onclick={onlogout}>Cerrar sesión</button>
-    </div>
-  </header>
-
-  <main class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
-    <TasksPanel tasks={workspace.tasks} />
-    <ReportPanel report={workspace.report} />
-  </main>
+    </header>
+    <main class="pt-6 lg:pt-10"><TasksPanel tasks={workspace.tasks} /></main>
+  </div>
+  <aside class="bg-pine text-white"><ReportPanel report={workspace.report} /></aside>
 </div>
