@@ -1,9 +1,10 @@
 # Build context: repository root.
 FROM node:26.15.1-slim AS base
-# Prisma's schema engine links against OpenSSL, which the slim image lacks.
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssl \
-  && rm -rf /var/lib/apt/lists/*
+# Prisma's schema engine links against OpenSSL, which the slim image lacks. It is taken from
+# the worker's base image, also Debian trixie, so the build does not depend on apt mirrors.
+COPY --from=python:3.15.3-slim /usr/bin/openssl /usr/local/bin/
+COPY --from=python:3.15.3-slim /usr/lib/*-linux-gnu/libssl.so.3 /usr/lib/*-linux-gnu/libcrypto.so.3 /usr/local/lib/
+RUN ldconfig && openssl version
 WORKDIR /app
 
 FROM base AS manifests
