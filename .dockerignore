@@ -1,0 +1,12 @@
+.git
+docs
+**/node_modules
+**/dist
+**/coverage
+**/generated
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.env
+**/.env.*

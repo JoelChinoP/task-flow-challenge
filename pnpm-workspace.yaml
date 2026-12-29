@@ -1,0 +1,17 @@
+packages:
+  - services/api
+  - services/web
+# Only these need their install scripts: native hash and Prisma engines.
+allowBuilds:
+  '@prisma/engines': true
+  argon2: true
+  prisma: true
+  '@parcel/watcher': false
+  '@scarf/scarf': false
+  '@swc/core': false
+  protobufjs: false
+minimumReleaseAgeExclude:
+  - '@nestjs/common@12.8.0'
+  - '@nestjs/core@12.8.0'
+  - '@nestjs/platform-fastify@12.8.0'
+  - '@nestjs/testing@12.8.0'
