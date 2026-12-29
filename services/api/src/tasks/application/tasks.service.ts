@@ -5,16 +5,15 @@ import {
   TaskNotFoundError,
   type TaskChanges,
   type TaskDetails,
-  type TaskStatus,
 } from '../domain/task.js';
-import { TaskRepository } from './task.repository.js';
+import { type TaskPage, type TaskQuery, TaskRepository } from './task.repository.js';
 
 @Injectable()
 export class TasksService {
   constructor(private readonly tasks: TaskRepository) {}
 
-  list(ownerId: string, status?: TaskStatus): Promise<Task[]> {
-    return this.tasks.list(ownerId, status);
+  list(ownerId: string, query: TaskQuery): Promise<TaskPage> {
+    return this.tasks.list(ownerId, query, new Date());
   }
 
   create(ownerId: string, details: TaskDetails): Promise<Task> {

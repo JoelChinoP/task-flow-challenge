@@ -10,8 +10,7 @@ export const MAX_DESCRIPTION_LENGTH = 2000;
 export interface TaskDetails {
   title: string;
   description: string | null;
-  /** Calendar day, YYYY-MM-DD. */
-  dueDate: string | null;
+  dueAt: Date | null;
 }
 
 /** A missing or undefined field keeps its value; null clears it. */
@@ -57,7 +56,7 @@ export class Task {
       ownerId,
       title: parseTitle(details.title),
       description: parseDescription(details.description),
-      dueDate: details.dueDate,
+      dueAt: parseDueAt(details.dueAt),
       status: 'PENDING',
       version: 1,
       createdAt: now,
@@ -83,12 +82,14 @@ export class Task {
     const title = changes.title === undefined ? props.title : parseTitle(changes.title);
     const description =
       changes.description === undefined ? props.description : parseDescription(changes.description);
-    const dueDate = changes.dueDate === undefined ? props.dueDate : changes.dueDate;
+    const dueAt = changes.dueAt === undefined ? props.dueAt : parseDueAt(changes.dueAt);
     const status = changes.status ?? props.status;
 
     const statusChanged = status !== props.status;
     const detailsChanged =
-      title !== props.title || description !== props.description || dueDate !== props.dueDate;
+      title !== props.title ||
+      description !== props.description ||
+      dueAt?.getTime() !== props.dueAt?.getTime();
     if (!statusChanged && !detailsChanged) return null;
 
     const at = this.notBeforeLastChange(now);
@@ -96,7 +97,7 @@ export class Task {
       ...props,
       title,
       description,
-      dueDate,
+      dueAt,
       version: props.version + 1,
       updatedAt: at,
     };
@@ -147,6 +148,13 @@ function parseDescription(value: string | null): string | null {
     );
   }
   return description;
+}
+
+function parseDueAt(value: Date | null): Date | null {
+  if (value && Number.isNaN(value.getTime())) {
+    throw new InvalidTaskError('dueAt must be a valid date and time');
+  }
+  return value;
 }
 
 /** Counts code points, like PostgreSQL, which also cannot store NUL. */

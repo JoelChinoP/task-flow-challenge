@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Task } from '../src/api/types';
 import App from '../src/App.svelte';
 import {
   completed,
@@ -12,11 +13,12 @@ import {
   sessionFor,
   stubApi,
   task,
+  taskPage,
 } from './support';
 
 const demo = task('1', 'Preparar demo');
 const review = task('2', 'Revisar contrato');
-const items = (...tasks: unknown[]) => json({ items: tasks });
+const items = (...tasks: Task[]) => taskPage(tasks);
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const taskItem = (title: string) => screen.findByText(title);
@@ -43,6 +45,7 @@ async function openWorkspace(routes: Parameters<typeof stubApi>[0]) {
 }
 
 beforeAll(() => {
+  Element.prototype.scrollIntoView = () => {};
   // jsdom has the dialog element but not its methods.
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
@@ -207,13 +210,13 @@ describe('tasks', () => {
     expect(button('Completar «Preparar demo»').getAttribute('aria-disabled')).toBe('true');
     expect(button('Completar «Revisar contrato»').getAttribute('aria-disabled')).toBe('false');
 
-    api.routes['GET /tasks'] = () => items(completed(demo), review);
+    api.routes['GET /tasks'] = ({ query }) => taskPage([completed(demo), review], query);
     reply.resolve(json(completed(demo)));
     await screen.findByRole('button', { name: 'Reabrir «Preparar demo»' });
     expect(api.count('PATCH /tasks/1')).toBe(1);
     expect(screen.getByText('Resuelta en 10 min')).toBeTruthy();
 
-    await user.click(screen.getByLabelText('Pendientes 1'));
+    await user.click(await screen.findByLabelText('Pendientes 1'));
     await waitFor(() => expect(screen.queryByText('Preparar demo')).toBeNull());
     expect(screen.getByText('Revisar contrato')).toBeTruthy();
   });
@@ -250,7 +253,10 @@ describe('tasks', () => {
 
   it('creates a task with description and due date', async () => {
     let sent: unknown;
-    const created = task('3', 'Demo', { description: 'Llevar cable', dueDate: '2020-01-31' });
+    const created = task('3', 'Demo', {
+      description: 'Llevar cable',
+      dueAt: '2020-01-31T22:30:00.000Z',
+    });
     const { api, user } = await openWorkspace({
       'POST /tasks': ({ body }) => {
         sent = body;
@@ -262,19 +268,26 @@ describe('tasks', () => {
     const form = within(screen.getByLabelText('Nueva tarea').closest('form')!);
     await user.type(form.getByLabelText('Nueva tarea'), 'Demo');
     await user.type(form.getByLabelText('Descripción'), ' Llevar cable ');
-    await user.type(form.getByLabelText('Vence el'), '2020-01-31');
+    await user.type(form.getByLabelText('Vence'), '2020-01-31T17:30');
     await user.click(button('Crear tarea'));
 
     await screen.findByText('Llevar cable');
-    expect(screen.getByText('Venció el 31 ene 2020')).toBeTruthy();
-    expect(sent).toEqual({ title: 'Demo', description: 'Llevar cable', dueDate: '2020-01-31' });
+    expect(screen.getByText('Venció el 31 ene 2020, 17:30')).toBeTruthy();
+    expect(sent).toEqual({
+      title: 'Demo',
+      description: 'Llevar cable',
+      dueAt: '2020-01-31T22:30:00.000Z',
+    });
     expect(form.getByLabelText<HTMLTextAreaElement>('Descripción').value).toBe('');
   });
 
   it('edits a task, clearing what is left empty', async () => {
     let sent: unknown;
-    const original = task('1', 'Preparar demo', { description: 'Notas', dueDate: '2027-01-31' });
-    const edited = { ...original, title: 'Ensayar demo', dueDate: null };
+    const original = task('1', 'Preparar demo', {
+      description: 'Notas',
+      dueAt: '2027-01-31T22:30:00.000Z',
+    });
+    const edited = { ...original, title: 'Ensayar demo', dueAt: null };
     const { api, user } = await openWorkspace({
       'GET /tasks': () => items(original),
       'PATCH /tasks/1': ({ body }) => {
@@ -290,11 +303,11 @@ describe('tasks', () => {
     api.routes['GET /tasks'] = () => items(edited);
     await user.clear(title);
     await user.type(title, 'Ensayar demo');
-    await user.clear(dialog.getByLabelText('Vence el'));
+    await user.clear(dialog.getByLabelText('Vence'));
     await user.click(dialog.getByRole('button', { name: 'Guardar cambios' }));
 
     await taskItem('Ensayar demo');
-    expect(sent).toEqual({ title: 'Ensayar demo', description: 'Notas', dueDate: null });
+    expect(sent).toEqual({ title: 'Ensayar demo', description: 'Notas', dueAt: null });
   });
 
   it('deletes only after confirmation', async () => {
@@ -355,6 +368,85 @@ describe('tasks', () => {
     list.resolve(items(task('3', 'Escribir README'), demo, review));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(button('Reabrir «Preparar demo»')).toBeTruthy();
+  });
+
+  it('pages on the server and keeps the page on screen until the next one arrives', async () => {
+    const many = Array.from({ length: 12 }, (_, index) => task(String(index), `Tarea ${index}`));
+    const { api, user } = await openWorkspace({
+      'GET /tasks': ({ query }) => taskPage(many, query),
+    });
+    await taskItem('Tarea 0');
+    expect(screen.queryByText('Tarea 10')).toBeNull();
+
+    const reply = deferred<Response>();
+    api.routes['GET /tasks'] = () => reply.promise;
+    await user.click(button('Siguiente'));
+    expect(screen.getByText('Tarea 0')).toBeTruthy();
+    expect(screen.queryByText('Cargando tareas…')).toBeNull();
+
+    reply.resolve(taskPage(many, new URLSearchParams({ page: '2' })));
+    await taskItem('Tarea 10');
+    await waitFor(() => expect(screen.queryByText('Tarea 0')).toBeNull());
+    expect(screen.getByText('Página 2 de 2')).toBeTruthy();
+    expect(button('Siguiente').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('does not claim the list is empty while the previous page arrives', async () => {
+    const many = Array.from({ length: 11 }, (_, index) => task(String(index), `Tarea ${index}`));
+    const { api, user } = await openWorkspace({
+      'GET /tasks': ({ query }) => taskPage(many, query),
+      'DELETE /tasks/10': () => new Response(null, { status: 204 }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Siguiente' }));
+    await taskItem('Tarea 10');
+    const reply = deferred<Response>();
+    api.routes['GET /tasks'] = () => reply.promise;
+    await user.click(button('Eliminar «Tarea 10»'));
+    await user.click(button('Eliminar tarea'));
+    await waitFor(() => expect(screen.queryByText('Tarea 10')).toBeNull());
+    expect(screen.queryByText(/Aún no tienes tareas/)).toBeNull();
+
+    reply.resolve(taskPage(many.slice(0, 10)));
+    await taskItem('Tarea 0');
+  });
+
+  it('searches once per pause and ignores the answer to an earlier search', async () => {
+    const searches: (string | null)[] = [];
+    const slow = deferred<Response>();
+    const { api, user } = await openWorkspace({});
+    await taskItem('Preparar demo');
+    api.routes['GET /tasks'] = ({ query }) => {
+      searches.push(query.get('search'));
+      return query.get('search') === 'pre' ? slow.promise : items(review);
+    };
+    const field = screen.getByLabelText('Buscar en tus tareas');
+    await user.type(field, 'pre');
+    await waitFor(() => expect(searches).toEqual(['pre']));
+    await user.clear(field);
+    await user.type(field, 'rev');
+    await waitFor(() => expect(screen.queryByText('Preparar demo')).toBeNull());
+
+    slow.resolve(items(demo));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(searches).toEqual(['pre', 'rev']);
+    expect(screen.queryByText('Preparar demo')).toBeNull();
+    expect(screen.getByText('Revisar contrato')).toBeTruthy();
+  });
+
+  it('goes back to the first page without filters to show a new task', async () => {
+    const queries: string[] = [];
+    const created = task('3', 'Escribir README');
+    const { api, user } = await openWorkspace({ 'POST /tasks': () => json(created, 201) });
+    await taskItem('Preparar demo');
+    await user.click(screen.getByLabelText('Completadas 0'));
+    api.routes['GET /tasks'] = ({ query }) => {
+      queries.push(query.toString());
+      return items(created, demo, review);
+    };
+    await user.type(screen.getByLabelText('Nueva tarea'), 'Escribir README{Enter}');
+    await taskItem('Escribir README');
+    expect(queries).toEqual(['sort=recent&page=1&pageSize=10']);
+    expect(screen.getByLabelText<HTMLInputElement>('Todas 3').checked).toBe(true);
   });
 
   it('renders titles as text', async () => {

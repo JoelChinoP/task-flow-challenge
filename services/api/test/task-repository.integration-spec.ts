@@ -1,9 +1,12 @@
 import type { AppConfig } from '../src/config/app-config.js';
 import { PrismaService } from '../src/database/prisma.service.js';
+import type { TaskQuery } from '../src/tasks/application/task.repository.js';
 import { Task } from '../src/tasks/domain/task.js';
 import { PrismaTaskRepository } from '../src/tasks/infrastructure/prisma-task.repository.js';
 
-const details = (title: string) => ({ title, description: null, dueDate: null });
+const details = (title: string) => ({ title, description: null, dueAt: null });
+const minutesAfter = (date: Date, minutes: number) => new Date(date.getTime() + minutes * 60_000);
+const FIRST_PAGE: TaskQuery = { overdue: false, sort: 'recent', page: 1, pageSize: 100 };
 const databaseUrl = process.env['TEST_DATABASE_URL'];
 
 /** Needs a migrated database: DATABASE_URL=$TEST_DATABASE_URL prisma migrate deploy */
@@ -44,32 +47,85 @@ const databaseUrl = process.env['TEST_DATABASE_URL'];
       await prisma.$executeRaw`ALTER TABLE outbox_events DROP CONSTRAINT reject_new`;
     }
 
-    const tasks = await repository.list(ownerId);
+    const { items: tasks } = await repository.list(ownerId, FIRST_PAGE, now);
     expect(tasks.map(({ props }) => props)).toMatchObject([{ id, status: 'PENDING', version: 1 }]);
   });
 
-  it('stores the due date as the same calendar day, and edits without an event', async () => {
+  it('stores the due date as an instant, and edits without an event', async () => {
+    const dueAt = new Date('2027-01-31T17:30:00-05:00');
     const { id } = (
-      await repository.insert(
-        Task.create(ownerId, { ...details('Due'), dueDate: '2027-01-31' }, now),
-      )
+      await repository.insert(Task.create(ownerId, { ...details('Due'), dueAt }, now))
     ).props;
     const eventsBefore = await prisma.outboxEvent.count();
-    await repository.update(id, ownerId, (task) => task.change({ description: 'Notes' }, now));
+    const edited = await repository.update(id, ownerId, (task) =>
+      task.change({ description: 'Notes' }, now),
+    );
 
-    const [day] = await prisma.$queryRaw<[object]>`
-      SELECT due_date::text AS due, version FROM tasks WHERE id = ${id}::uuid`;
-    expect(day).toEqual({ due: '2027-01-31', version: 2 });
-    const stored = (await repository.list(ownerId)).find(({ props }) => props.id === id);
-    expect(stored?.props).toMatchObject({ dueDate: '2027-01-31', description: 'Notes' });
+    expect(edited?.props).toMatchObject({ dueAt, description: 'Notes', version: 2 });
+    const [row] = await prisma.$queryRaw<[object]>`
+      SELECT to_char(due_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS due
+      FROM tasks WHERE id = ${id}::uuid`;
+    expect(row).toEqual({ due: '2027-01-31 22:30' });
     await expect(prisma.outboxEvent.count()).resolves.toBe(eventsBefore);
+  });
+
+  it('filters, sorts and pages the tasks of the owner', async () => {
+    const [ana, bob] = await Promise.all(
+      ['ana', 'bob'].map((name) =>
+        prisma.user.create({
+          data: { email: `${name}-${now.getTime()}@test.local`, passwordHash: '-', createdAt: now },
+        }),
+      ),
+    );
+    const add = async (owner: string, title: string, created: number, due: number | null) =>
+      (
+        await repository.insert(
+          Task.create(
+            owner,
+            {
+              title,
+              description: `about ${title}`,
+              dueAt: due === null ? null : minutesAfter(now, due),
+            },
+            minutesAfter(now, created),
+          ),
+        )
+      ).props.id;
+    await add(ana!.id, 'A 100% done', -5, null);
+    await add(ana!.id, 'B late', -4, -1);
+    const paid = await add(ana!.id, 'C late but completed', -3, -2);
+    await add(ana!.id, 'D later', -2, 60);
+    await add(bob!.id, 'E late, from bob', -1, -1);
+    await repository.update(paid, ana!.id, (task) => task.change({ status: 'COMPLETED' }, now));
+
+    const list = async (query: Partial<TaskQuery>) => {
+      const page = await repository.list(ana!.id, { ...FIRST_PAGE, ...query }, now);
+      return { ...page, items: page.items.map(({ props }) => props.title[0]).join('') };
+    };
+    expect(await list({})).toEqual({
+      items: 'DCBA',
+      page: 1,
+      total: 4,
+      counts: { all: 4, pending: 3, overdue: 1, completed: 1 },
+    });
+    expect((await list({ status: 'PENDING' })).items).toBe('DBA');
+    expect((await list({ overdue: true })).items).toBe('B');
+    expect((await list({ sort: 'due' })).items).toBe('CBDA');
+    expect((await list({ search: 'ABOUT b' })).items).toBe('B');
+    // The wildcards of LIKE are plain text.
+    expect((await list({ search: '0%' })).items).toBe('A');
+    expect((await list({ search: '_' })).items).toBe('');
+    expect(await list({ pageSize: 3, page: 2 })).toMatchObject({ items: 'A', page: 2, total: 4 });
+    expect(await list({ pageSize: 3, page: 9 })).toMatchObject({ items: 'A', page: 2, total: 4 });
+
+    await prisma.user.deleteMany({ where: { id: { in: [ana!.id, bob!.id] } } });
   });
 
   it('hides a deleted task but keeps its row', async () => {
     const { id } = (await repository.insert(Task.create(ownerId, details('Deleted'), now))).props;
     await repository.update(id, ownerId, (current) => current.delete(now));
 
-    const listed = await repository.list(ownerId);
+    const { items: listed } = await repository.list(ownerId, FIRST_PAGE, now);
     expect(listed.map(({ props }) => props.id)).not.toContain(id);
     await expect(repository.update(id, ownerId, (current) => current.delete(now))).resolves.toBe(
       null,

@@ -25,7 +25,7 @@ Vista local. Las flechas continuas indican solicitudes o accesos a datos; las di
 
 NestJS expone REST con JSON y documenta el contrato con OpenAPI. La API valida los datos de entrada, verifica el JWT y obtiene del token la identidad del usuario. Cada consulta y modificación comprueba la propiedad del recurso. Las contraseñas se almacenan con Argon2id.
 
-La API permite crear, listar, editar, cambiar el estado y eliminar tareas. Cada tarea tiene título y, si se quiere, descripción y día de vencimiento; editarlos no emite evento, porque no afectan a las métricas. También solicita reportes al worker con un plazo máximo de respuesta. Si analítica está caída, la API devuelve un error de disponibilidad para el reporte y mantiene operativo el CRUD.
+La API permite crear, listar, editar, cambiar el estado y eliminar tareas. Cada tarea tiene título y, si se quiere, descripción y vencimiento; editarlos no emite evento, porque no afectan a las métricas. También solicita reportes al worker con un plazo máximo de respuesta. Si analítica está caída, la API devuelve un error de disponibilidad para el reporte y mantiene operativo el CRUD.
 
 ### B. Worker de analítica
 
@@ -77,12 +77,16 @@ Dos bases PostgreSQL. Las fechas son `timestamptz`. Los identificadores son UUID
 | Tabla | Fechas de auditoría | Índices, además de la clave primaria |
 |---|---|---|
 | `tasks.users` | `created_at`, `updated_at` | `email` único |
-| `tasks.tasks` | `created_at`, `updated_at`, `deleted_at` | `(owner_id, created_at DESC, id DESC)`: lista del usuario ya ordenada |
+| `tasks.tasks` | `created_at`, `updated_at`, `deleted_at` | `(owner_id, created_at DESC, id DESC)` y `(owner_id, due_at, id)`: los dos órdenes de la lista |
 | `tasks.outbox_events` | `created_at`, `published_at` | `id` único; parcial sobre `sequence` con los pendientes de publicar |
 | `analytics.task_projection` | `created_at`, `updated_at`, `deleted_at` | `owner_id`: reporte por usuario |
 | `analytics.processed_events` | `processed_at` | — |
 
 `deleted_at` existe solo donde se puede eliminar: las tareas. No hay baja de usuarios. Los eventos no se editan, por lo que tampoco llevan `updated_at`; `published_at` y `processed_at` registran su único cambio.
+
+**Vencimiento.** `due_at` guarda un instante. El navegador detecta la zona del usuario, convierte al enviar y al mostrar; la API rechaza fechas sin zona. No se guarda la zona: haría falta para avisos enviados desde el servidor o tareas que se repiten.
+
+**Páginas.** La lista se filtra, ordena y pagina en PostgreSQL, por número de página. Con ese modelo la web refresca solo la página visible tras cada cambio. Con miles de tareas por usuario convendría paginar por cursor y un índice de trigramas para la búsqueda.
 
 ## Versiones de referencia
 

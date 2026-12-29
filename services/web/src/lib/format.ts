@@ -26,16 +26,23 @@ const preciseDate = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeSty
 export const formatDate = (iso: string) => shortDate.format(new Date(iso));
 export const formatPreciseDate = (iso: string) => preciseDate.format(new Date(iso));
 
-// A due date is a day without time zone; parsed as UTC, it has to be shown in UTC.
-const day = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeZone: 'UTC' });
+const longDate = new Intl.DateTimeFormat('es', { dateStyle: 'medium' });
+const time = new Intl.DateTimeFormat('es', { timeStyle: 'short' });
 
-/** What is left until a due date, compared with the current day on this device. */
-export function describeDueDate(dueDate: string, now = new Date()) {
-  // Swedish writes dates as YYYY-MM-DD, so they compare as text.
-  const today = now.toLocaleDateString('sv');
-  if (dueDate === today) return { text: 'Vence hoy', overdue: false };
-  const text = day.format(new Date(dueDate));
-  return dueDate < today
-    ? { text: `Venció el ${text}`, overdue: true }
-    : { text: `Vence el ${text}`, overdue: false };
+/** Due dates are instants: they are written and read in the time zone of this device. */
+export const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+export function describeDueDate(dueAt: string, now: Date) {
+  const due = new Date(dueAt);
+  const overdue = due < now;
+  const isToday = due.toDateString() === now.toDateString();
+  const day = isToday ? 'hoy' : `el ${longDate.format(due)}`;
+  return { text: `${overdue ? 'Venció' : 'Vence'} ${day}, ${time.format(due)}`, overdue };
 }
+
+/** Value for a datetime-local field. Swedish writes dates almost like ISO 8601. */
+export const toLocalInput = (iso: string) =>
+  new Date(iso).toLocaleString('sv').slice(0, 16).replace(' ', 'T');
+
+/** A date without zone is read as local time. */
+export const fromLocalInput = (value: string) => (value ? new Date(value).toISOString() : null);

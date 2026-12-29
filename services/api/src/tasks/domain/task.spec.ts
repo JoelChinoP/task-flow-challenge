@@ -1,10 +1,11 @@
 import { InvalidTaskError, Task } from './task.js';
 
 const CREATED_AT = new Date('2026-12-29T10:00:00.000Z');
+const DUE_AT = new Date('2027-01-31T17:30:00.000Z');
 const LATER = new Date('2026-12-29T10:10:00.000Z');
 
 /** A task as it comes back from the database, which assigns the id. */
-const details = (title: string) => ({ title, description: null, dueDate: null });
+const details = (title: string) => ({ title, description: null, dueAt: null });
 const stored = (title: string, now: Date) =>
   Task.restore({ id: 'task', ...Task.create('owner', details(title), now) });
 
@@ -63,7 +64,7 @@ describe('Task', () => {
   it('edits the details in a new version, without an event or touching the completion', () => {
     const { task } = stored('Demo', CREATED_AT).change({ status: 'COMPLETED' }, CREATED_AT)!;
     const edited = task.change(
-      { title: ' Demo 2 ', description: '  Bring slides ', dueDate: '2027-01-31' },
+      { title: ' Demo 2 ', description: '  Bring slides ', dueAt: DUE_AT },
       LATER,
     )!;
 
@@ -71,7 +72,7 @@ describe('Task', () => {
     expect(edited.task.props).toMatchObject({
       title: 'Demo 2',
       description: 'Bring slides',
-      dueDate: '2027-01-31',
+      dueAt: DUE_AT,
       status: 'COMPLETED',
       version: 3,
       updatedAt: LATER,
@@ -80,8 +81,14 @@ describe('Task', () => {
     // Null clears a field; a missing one stays.
     expect(edited.task.change({ description: null }, LATER)!.task.props).toMatchObject({
       description: null,
-      dueDate: '2027-01-31',
+      dueAt: DUE_AT,
     });
+  });
+
+  it('does nothing when the due date is the same instant', () => {
+    const task = Task.restore({ ...stored('Demo', CREATED_AT).props, dueAt: DUE_AT });
+    expect(task.change({ dueAt: new Date(DUE_AT) }, LATER)).toBeNull();
+    expect(() => task.change({ dueAt: new Date('no') }, LATER)).toThrow(InvalidTaskError);
   });
 
   it('rejects a description that is too long', () => {

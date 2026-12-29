@@ -82,7 +82,7 @@ export class SessionState {
     this.expired = false;
     const report = new ReportState(api.report);
     const tasks = new TasksState(api.tasks, () => {
-      void report.follow(tasks.counts.PENDING, tasks.counts.COMPLETED);
+      void report.follow(tasks.counts.pending, tasks.counts.completed);
     });
     this.workspace = { email: session.email, tasks, report };
     void tasks.load();

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromLocalInput } from '../lib/format';
   import { describeError, isOutcomeUnknown } from '../lib/messages';
   import type { TasksState } from '../state/tasks.svelte';
   import TaskFields from './TaskFields.svelte';
@@ -7,7 +8,7 @@
 
   let title = $state('');
   let description = $state('');
-  let dueDate = $state('');
+  let due = $state('');
   let blank = $state(false);
   let input: HTMLInputElement;
   let form: HTMLFormElement | null = null;
@@ -32,9 +33,9 @@
     const details = {
       title: trimmed,
       description: description.trim() || null,
-      dueDate: dueDate || null,
+      dueAt: fromLocalInput(due),
     };
-    if (await tasks.create(details)) title = description = dueDate = '';
+    if (await tasks.create(details)) title = description = due = '';
     // Ready for the next one, unless the user has already moved elsewhere.
     if (form?.contains(document.activeElement)) input.focus();
   }
@@ -65,7 +66,7 @@
       Añadir descripción y vencimiento
     </summary>
     <div class="mt-2 flex flex-col gap-4">
-      <TaskFields bind:description bind:dueDate readonly={tasks.creating} />
+      <TaskFields bind:description bind:due readonly={tasks.creating} />
     </div>
   </details>
   <div id="title-error" role="alert">

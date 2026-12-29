@@ -15,8 +15,8 @@ export interface SessionResponse {
 export interface TaskDetails {
   title: string;
   description: string | null;
-  /** Calendar day, YYYY-MM-DD. */
-  dueDate: string | null;
+  /** Instant in ISO 8601. */
+  dueAt: string | null;
 }
 
 export type TaskChanges = Partial<TaskDetails & { status: TaskStatus }>;
@@ -28,6 +28,29 @@ export interface Task extends TaskDetails {
   createdAt: string;
   updatedAt: string;
   completedAt: string | null;
+}
+
+export type TaskFilter = 'ALL' | 'OVERDUE' | TaskStatus;
+
+export interface TaskQuery {
+  filter: TaskFilter;
+  search: string;
+  sort: 'recent' | 'due';
+  page: number;
+}
+
+export interface TaskCounts {
+  all: number;
+  pending: number;
+  overdue: number;
+  completed: number;
+}
+
+export interface TaskPage {
+  items: Task[];
+  page: number;
+  total: number;
+  counts: TaskCounts;
 }
 
 export interface Report {

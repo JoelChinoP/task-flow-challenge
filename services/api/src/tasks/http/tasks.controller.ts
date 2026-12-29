@@ -40,19 +40,25 @@ export class TasksController {
   @ApiOkResponse({ type: TaskListResponse })
   async list(
     @CurrentUserId() userId: string,
-    @Query() { status }: ListTasksQuery,
+    @Query() { overdue, ...query }: ListTasksQuery,
   ): Promise<TaskListResponse> {
-    const tasks = await this.tasks.list(userId, status);
-    return { items: tasks.map((task) => TaskResponse.from(task)) };
+    const page = await this.tasks.list(userId, { ...query, overdue: overdue === 'true' });
+    return { ...page, items: page.items.map((task) => TaskResponse.from(task)) };
   }
 
   @Post()
   @ApiCreatedResponse({ type: TaskResponse })
   async create(
     @CurrentUserId() userId: string,
-    @Body() { title, description = null, dueDate = null }: CreateTaskRequest,
+    @Body() { title, description = null, dueAt = null }: CreateTaskRequest,
   ): Promise<TaskResponse> {
-    return TaskResponse.from(await this.tasks.create(userId, { title, description, dueDate }));
+    return TaskResponse.from(
+      await this.tasks.create(userId, {
+        title,
+        description,
+        dueAt: dueAt === null ? null : new Date(dueAt),
+      }),
+    );
   }
 
   @Patch(':id')
@@ -61,9 +67,14 @@ export class TasksController {
   async change(
     @CurrentUserId() userId: string,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() changes: ChangeTaskRequest,
+    @Body() { dueAt, ...changes }: ChangeTaskRequest,
   ): Promise<TaskResponse> {
-    return TaskResponse.from(await this.tasks.change(userId, id, changes));
+    return TaskResponse.from(
+      await this.tasks.change(userId, id, {
+        ...changes,
+        dueAt: dueAt == null ? dueAt : new Date(dueAt),
+      }),
+    );
   }
 
   @Delete(':id')

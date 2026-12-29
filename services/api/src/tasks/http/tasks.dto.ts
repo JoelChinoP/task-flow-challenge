@@ -1,14 +1,17 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsIn,
+  IsInt,
   IsISO8601,
   IsOptional,
   IsString,
   Length,
   Matches,
+  Max,
   MaxLength,
+  Min,
   ValidateIf,
 } from 'class-validator';
 import {
@@ -25,10 +28,12 @@ const Trimmed = () =>
 /** `IsOptional` would also accept null, which only makes sense for fields that can be cleared. */
 const IsOmittable = () => ValidateIf((_request, value) => value !== undefined);
 
-/** The pattern rejects times; the ISO check, days that do not exist. */
-const IsCalendarDay = () =>
+/** The time zone is required: without it, the instant would depend on the server. */
+const IsInstant = () =>
   applyDecorators(
-    Matches(/^[1-9]\d{3}-\d{2}-\d{2}$/, { message: '$property must be a day like 2027-01-31' }),
+    Matches(/^[12]\d{3}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/, {
+      message: '$property must be a date and time with its zone, like 2027-01-31T17:30:00Z',
+    }),
     IsISO8601({ strict: true }),
   );
 
@@ -41,9 +46,14 @@ class OptionalTaskDetails {
   description?: string | null;
 
   @IsOptional()
-  @IsCalendarDay()
-  @ApiPropertyOptional({ type: String, format: 'date', nullable: true, example: '2027-01-31' })
-  dueDate?: string | null;
+  @IsInstant()
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: '2027-01-31T17:30:00Z',
+  })
+  dueAt?: string | null;
 }
 
 export class CreateTaskRequest extends OptionalTaskDetails {
@@ -73,6 +83,35 @@ export class ListTasksQuery {
   @IsIn(TASK_STATUSES)
   @ApiPropertyOptional({ enum: TASK_STATUSES })
   status?: TaskStatus;
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  @ApiPropertyOptional({ type: Boolean, description: 'Only pending tasks past their due date' })
+  overdue?: 'true' | 'false';
+
+  @Trimmed()
+  @IsOptional()
+  @MaxLength(100)
+  @Matches(/^[^\0]*$/, { message: 'search has invalid characters' })
+  @ApiPropertyOptional({ maxLength: 100, description: 'Text in the title or the description' })
+  search?: string;
+
+  @IsIn(['recent', 'due'])
+  @ApiPropertyOptional({ enum: ['recent', 'due'] })
+  sort: 'recent' | 'due' = 'recent';
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @ApiPropertyOptional({ minimum: 1 })
+  page: number = 1;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  @ApiPropertyOptional({ minimum: 1, maximum: 100 })
+  pageSize: number = 10;
 }
 
 export class TaskResponse {
@@ -85,8 +124,8 @@ export class TaskResponse {
   @ApiProperty({ type: String, nullable: true })
   description!: string | null;
 
-  @ApiProperty({ type: String, format: 'date', nullable: true })
-  dueDate!: string | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  dueAt!: string | null;
 
   @ApiProperty({ enum: TASK_STATUSES })
   status!: TaskStatus;
@@ -108,7 +147,7 @@ export class TaskResponse {
       id: props.id,
       title: props.title,
       description: props.description,
-      dueDate: props.dueDate,
+      dueAt: props.dueAt?.toISOString() ?? null,
       status: props.status,
       version: props.version,
       createdAt: props.createdAt.toISOString(),
@@ -118,7 +157,30 @@ export class TaskResponse {
   }
 }
 
+class TaskCounts {
+  @ApiProperty()
+  all!: number;
+
+  @ApiProperty()
+  pending!: number;
+
+  @ApiProperty()
+  overdue!: number;
+
+  @ApiProperty()
+  completed!: number;
+}
+
 export class TaskListResponse {
   @ApiProperty({ type: [TaskResponse] })
   items!: TaskResponse[];
+
+  @ApiProperty({ description: 'The last page when the requested one does not exist' })
+  page!: number;
+
+  @ApiProperty({ description: 'Tasks that match the filters, in all pages' })
+  total!: number;
+
+  @ApiProperty({ type: TaskCounts, description: 'Every task of the user, whatever the filters' })
+  counts!: TaskCounts;
 }

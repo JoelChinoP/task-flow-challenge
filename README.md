@@ -104,7 +104,7 @@ Las de integración requieren un PostgreSQL vacío en `TEST_DATABASE_URL`; sin e
 ## Límites conocidos
 
 - Si PostgreSQL cae más de unos 35 segundos mientras llegan eventos, estos pasan a la cola de fallidos (`analytics.tasks.dlq`) y las métricas de esas tareas quedan atrasadas hasta reenviarlos a mano. Las tareas no se pierden.
-- La lista de tareas no tiene paginación.
+- La búsqueda distingue acentos: «diseno» no encuentra «diseño».
 - El entorno local usa HTTP, por eso solo escucha en `127.0.0.1`. En producción, TLS termina en CloudFront y el balanceador.
 - El JWT no se puede revocar antes de que caduque.
 
@@ -114,4 +114,4 @@ Las de integración requieren un PostgreSQL vacío en `TEST_DATABASE_URL`; sin e
 2. **CI en GitHub Actions** con las comprobaciones actuales, el script de humo y pruebas de navegador.
 3. **Terraform** de lo descrito en el documento de AWS.
 4. **Observabilidad:** trazas desde la petición hasta el evento, y métricas de antigüedad de la outbox y profundidad de la DLQ.
-5. **Paginación, refresco y revocación de sesiones**, y pruebas de carga para decidir si separar el consumidor del servidor gRPC.
+5. **Refresco y revocación de sesiones**, y pruebas de carga para decidir si separar el consumidor del servidor gRPC.

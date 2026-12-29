@@ -1,6 +1,7 @@
 <script lang="ts">
   import { flushSync } from 'svelte';
   import type { Task, TaskDetails } from '../api/types';
+  import { fromLocalInput, toLocalInput } from '../lib/format';
   import TaskFields from './TaskFields.svelte';
 
   let { onsave }: { onsave: (task: Task, details: TaskDetails) => void } = $props();
@@ -10,14 +11,14 @@
   let task = $state.raw<Task | null>(null);
   let title = $state('');
   let description = $state('');
-  let dueDate = $state('');
+  let due = $state('');
 
   export function open(target: Task) {
     flushSync(() => {
       task = target;
       title = target.title;
       description = target.description ?? '';
-      dueDate = target.dueDate ?? '';
+      due = target.dueAt ? toLocalInput(target.dueAt) : '';
     });
     dialog.showModal();
     titleInput.focus();
@@ -28,7 +29,11 @@
     const target = task;
     dialog.close();
     if (target) {
-      onsave(target, { title, description: description.trim() || null, dueDate: dueDate || null });
+      onsave(target, {
+        title,
+        description: description.trim() || null,
+        dueAt: fromLocalInput(due),
+      });
     }
   }
 </script>
@@ -56,7 +61,7 @@
         bind:this={titleInput}
       />
     </div>
-    <TaskFields bind:description bind:dueDate />
+    <TaskFields bind:description bind:due />
     <div class="mt-2 flex flex-wrap justify-end gap-3">
       <button class="btn btn-quiet" type="button" onclick={() => dialog.close()}>Cancelar</button>
       <button class="btn btn-primary" type="submit">Guardar cambios</button>

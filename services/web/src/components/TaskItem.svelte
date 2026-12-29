@@ -11,17 +11,18 @@
   interface Props {
     task: Task;
     busy: boolean;
+    now: Date;
     ontoggle: () => void;
     onedit: () => void;
     ondelete: () => void;
   }
 
-  let { task, busy, ontoggle, onedit, ondelete }: Props = $props();
+  let { task, busy, now, ontoggle, onedit, ondelete }: Props = $props();
 
   const completed = $derived(task.status === 'COMPLETED');
   const action = $derived(completed ? 'Reabrir' : 'Completar');
   const date = $derived(task.completedAt ?? task.createdAt);
-  const due = $derived(task.dueDate === null || completed ? null : describeDueDate(task.dueDate));
+  const due = $derived(task.dueAt === null || completed ? null : describeDueDate(task.dueAt, now));
   /** Seconds from creation to completion: what the report averages. */
   const resolution = $derived(
     task.completedAt === null

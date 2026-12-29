@@ -15,7 +15,7 @@ const NOW = new Date('2026-12-29T10:00:00.250Z');
 
 const task = Task.restore({
   id: 'task',
-  ...Task.create('owner', { title: 'Demo', description: null, dueDate: null }, NOW),
+  ...Task.create('owner', { title: 'Demo', description: null, dueAt: null }, NOW),
 });
 
 describe('toOutboxRow', () => {

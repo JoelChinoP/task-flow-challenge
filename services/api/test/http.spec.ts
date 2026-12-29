@@ -130,15 +130,18 @@ describe('HTTP API', () => {
     const { body: task } = await request(
       'POST',
       '/tasks',
-      { title: 'Demo', description: ' Notes ', dueDate: '2027-01-31' },
+      { title: 'Demo', description: ' Notes ', dueAt: '2027-01-31T12:30:00-05:00' },
       token,
     );
-    expect(task).toMatchObject({ description: 'Notes', dueDate: '2027-01-31' });
+    expect(task).toMatchObject({
+      description: 'Notes',
+      dueAt: '2027-01-31T17:30:00.000Z',
+    });
 
-    const changes = { title: 'Demo 2', dueDate: null };
+    const changes = { title: 'Demo 2', dueAt: null };
     expect(await request('PATCH', `/tasks/${task.id}`, changes, token)).toMatchObject({
       status: 200,
-      body: { title: 'Demo 2', description: 'Notes', dueDate: null, version: 2 },
+      body: { title: 'Demo 2', description: 'Notes', dueAt: null, version: 2 },
     });
     expect(tasks.events.map(({ type }) => type)).toEqual(['created']);
   });
@@ -193,8 +196,18 @@ describe('HTTP API', () => {
     ['an unknown property', 'POST', '/tasks', { title: 'Demo', ownerId: MISSING_ID }],
     ['an array as body', 'POST', '/tasks', []],
     ['an unknown status', 'PATCH', `/tasks/${MISSING_ID}`, { status: 'DONE' }],
-    ['a day that does not exist', 'POST', '/tasks', { title: 'Demo', dueDate: '2027-02-30' }],
-    ['a due date with time', 'POST', '/tasks', { title: 'Demo', dueDate: '2027-01-31T10:00:00Z' }],
+    [
+      'a day that does not exist',
+      'POST',
+      '/tasks',
+      { title: 'Demo', dueAt: '2027-02-30T10:00:00Z' },
+    ],
+    ['a due date without zone', 'POST', '/tasks', { title: 'Demo', dueAt: '2027-01-31T10:00' }],
+    ['an impossible zone', 'POST', '/tasks', { title: 'Demo', dueAt: '2027-01-31T10:00+99:99' }],
+    ['a page that is not a number', 'GET', '/tasks?page=x', undefined],
+    ['a page size over the limit', 'GET', '/tasks?pageSize=101', undefined],
+    ['an unknown order', 'GET', '/tasks?sort=title', undefined],
+    ['a search with NUL', 'GET', '/tasks?search=%00', undefined],
     ['a long description', 'POST', '/tasks', { title: 'Demo', description: 'x'.repeat(2001) }],
     ['a null title', 'PATCH', `/tasks/${MISSING_ID}`, { title: null }],
     ['a null status', 'PATCH', `/tasks/${MISSING_ID}`, { status: null }],

@@ -10,6 +10,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Not UTC, so that mixing local and universal time fails.
+    env: { TZ: 'America/Lima' },
     include: ['tests/**/*.test.ts'],
     unstubGlobals: true,
   },
