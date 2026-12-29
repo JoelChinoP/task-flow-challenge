@@ -3,8 +3,6 @@ import type { TasksApi } from '../api/client';
 import { toApiError, type ApiError } from '../api/errors';
 import type { Task, TaskChanges, TaskCounts, TaskDetails, TaskQuery } from '../api/types';
 
-export const PAGE_SIZE = 10;
-
 /** The newest tasks, where one that has just been created comes first. */
 const DEFAULT_QUERY: TaskQuery = { filter: 'ALL', search: '', sort: 'recent', page: 1 };
 
@@ -16,6 +14,7 @@ export type TaskNotice =
 export class TasksState {
   items = $state.raw<Task[]>([]);
   query = $state.raw(DEFAULT_QUERY);
+  pageSize = $state(10);
   /** Tasks that match the query, in all its pages. */
   total = $state(0);
   /** Every task of the user, whatever the query. */
@@ -34,7 +33,7 @@ export class TasksState {
   announcement = $state('');
   readonly busy = new SvelteSet<string>();
 
-  readonly pages = $derived(Math.max(1, Math.ceil(this.total / PAGE_SIZE)));
+  readonly pages = $derived(Math.max(1, Math.ceil(this.total / this.pageSize)));
   readonly canCreate = $derived(this.status === 'ready' && !this.creating);
 
   readonly #api: TasksApi;
@@ -71,6 +70,16 @@ export class TasksState {
     } catch (error) {
       this.#fail(error);
     }
+  }
+
+  /** Adapts the page to the rows that fit, staying around the same tasks. */
+  fit(pageSize: number): void {
+    if (pageSize === this.pageSize) return;
+    const firstRow = (this.query.page - 1) * this.pageSize;
+    this.pageSize = pageSize;
+    this.query = { ...this.query, page: Math.floor(firstRow / pageSize) + 1 };
+    if (this.switching) void this.show(this.query);
+    else void this.sync();
   }
 
   /**
@@ -168,7 +177,7 @@ export class TasksState {
     const changes = this.#changes;
     const isCurrent = () => request === this.#requests;
     try {
-      const { items, page, total, counts } = await this.#api.list(this.query, PAGE_SIZE);
+      const { items, page, total, counts } = await this.#api.list(this.query, this.pageSize);
       // The change that made it outdated asks for the list again when it ends.
       if (!isCurrent() || changes !== this.#changes) return;
       this.items = items;

@@ -44,8 +44,20 @@ async function openWorkspace(routes: Parameters<typeof stubApi>[0]) {
   return { api, user };
 }
 
+/** Opens the dialog to create a task and writes its title. */
+async function typeNewTask(user: ReturnType<typeof userEvent.setup>, text: string) {
+  await user.click(button('Nueva tarea'));
+  await user.type(screen.getByLabelText('Título'), text);
+}
+
 beforeAll(() => {
   Element.prototype.scrollIntoView = () => {};
+  // There is no layout to observe.
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
   // jsdom has the dialog element but not its methods.
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
@@ -175,8 +187,8 @@ describe('tasks', () => {
       'POST /tasks': () => failure(500, 'INTERNAL_ERROR'),
     });
     await taskItem('Preparar demo');
-    const input = screen.getByLabelText<HTMLInputElement>('Nueva tarea');
-    await user.type(input, 'Escribir README{Enter}');
+    await typeNewTask(user, 'Escribir README{Enter}');
+    const input = screen.getByLabelText<HTMLInputElement>('Título');
     await screen.findByText(/No se creó la tarea/);
     expect(input.value).toBe('Escribir README');
 
@@ -184,7 +196,7 @@ describe('tasks', () => {
     api.routes['GET /tasks'] = () => items(task('3', 'Escribir README'), demo, review);
     await user.click(button('Crear tarea'));
     await taskItem('Escribir README');
-    expect(input.value).toBe('');
+    expect(input.closest('dialog')?.open).toBe(false);
     expect(screen.queryByText(/No se creó la tarea/)).toBeNull();
   });
 
@@ -192,8 +204,10 @@ describe('tasks', () => {
     const reply = deferred<Response>();
     const { api, user } = await openWorkspace({ 'POST /tasks': () => reply.promise });
     await taskItem('Preparar demo');
-    await user.type(screen.getByLabelText('Nueva tarea'), 'Una vez{Enter}{Enter}');
+    await typeNewTask(user, 'Una vez{Enter}{Enter}');
     await user.click(button('Creando…'));
+    await user.click(button('Cancelar'));
+    expect(screen.getByRole<HTMLDialogElement>('dialog').open).toBe(true);
 
     reply.resolve(json(task('3', 'Una vez'), 201));
     await taskItem('Una vez');
@@ -265,10 +279,9 @@ describe('tasks', () => {
     });
     await taskItem('Preparar demo');
     api.routes['GET /tasks'] = () => items(created, demo, review);
-    const form = within(screen.getByLabelText('Nueva tarea').closest('form')!);
-    await user.type(form.getByLabelText('Nueva tarea'), 'Demo');
-    await user.type(form.getByLabelText('Descripción'), ' Llevar cable ');
-    await user.type(form.getByLabelText('Vence'), '2020-01-31T17:30');
+    await typeNewTask(user, 'Demo');
+    await user.type(screen.getByLabelText(/Descripción/), ' Llevar cable ');
+    await user.type(screen.getByLabelText(/Vencimiento/), '2020-01-31T17:30');
     await user.click(button('Crear tarea'));
 
     await screen.findByText('Llevar cable');
@@ -278,7 +291,8 @@ describe('tasks', () => {
       description: 'Llevar cable',
       dueAt: '2020-01-31T22:30:00.000Z',
     });
-    expect(form.getByLabelText<HTMLTextAreaElement>('Descripción').value).toBe('');
+    await user.click(button('Nueva tarea'));
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/Descripción/).value).toBe('');
   });
 
   it('edits a task, clearing what is left empty', async () => {
@@ -303,7 +317,7 @@ describe('tasks', () => {
     api.routes['GET /tasks'] = () => items(edited);
     await user.clear(title);
     await user.type(title, 'Ensayar demo');
-    await user.clear(dialog.getByLabelText('Vence'));
+    await user.clear(dialog.getByLabelText(/Vencimiento/));
     await user.click(dialog.getByRole('button', { name: 'Guardar cambios' }));
 
     await taskItem('Ensayar demo');
@@ -337,7 +351,7 @@ describe('tasks', () => {
     });
     const row = await taskItem('Preparar demo');
     api.routes['GET /tasks'] = () => list.promise;
-    await user.type(screen.getByLabelText('Nueva tarea'), 'Escribir README{Enter}');
+    await typeNewTask(user, 'Escribir README{Enter}');
     await taskItem('Escribir README');
     expect(screen.queryByText('Cargando tareas…')).toBeNull();
 
@@ -359,7 +373,7 @@ describe('tasks', () => {
     });
     await taskItem('Preparar demo');
     api.routes['GET /tasks'] = () => list.promise;
-    await user.type(screen.getByLabelText('Nueva tarea'), 'Escribir README{Enter}');
+    await typeNewTask(user, 'Escribir README{Enter}');
     await taskItem('Escribir README');
     api.routes['GET /tasks'] = () => items(task('3', 'Escribir README'), completed(demo), review);
     await user.click(button('Completar «Preparar demo»'));
@@ -443,7 +457,7 @@ describe('tasks', () => {
       queries.push(query.toString());
       return items(created, demo, review);
     };
-    await user.type(screen.getByLabelText('Nueva tarea'), 'Escribir README{Enter}');
+    await typeNewTask(user, 'Escribir README{Enter}');
     await taskItem('Escribir README');
     expect(queries).toEqual(['sort=recent&page=1&pageSize=10']);
     expect(screen.getByLabelText<HTMLInputElement>('Todas 3').checked).toBe(true);

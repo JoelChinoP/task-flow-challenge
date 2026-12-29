@@ -31,7 +31,7 @@
   );
 </script>
 
-<div class="flex items-center gap-2 py-3">
+<div class="flex items-center gap-2 py-3 desk:py-0">
   <button
     class="group grid size-11 shrink-0 cursor-pointer place-items-center rounded-full aria-disabled:cursor-default"
     type="button"
@@ -60,16 +60,27 @@
     </span>
   </button>
 
-  <div class="min-w-0 flex-1 py-1">
-    <p class={['text-lg leading-snug font-semibold wrap-anywhere', completed && 'text-muted']}>
-      {task.title}
-    </p>
-    {#if task.description}
-      <p class="mt-1 line-clamp-3 wrap-anywhere whitespace-pre-line text-muted">
-        {task.description}
+  <div class="min-w-0 flex-1 py-1 desk:py-0">
+    <!-- One line each where rows have a fixed height; the whole text is in the edit dialog. -->
+    <div class="desk:flex desk:items-baseline desk:gap-3">
+      <p
+        class={[
+          'text-lg leading-snug font-semibold wrap-anywhere desk:line-clamp-1 desk:max-w-3/5 desk:shrink-0 desk:only:max-w-full',
+          completed && 'text-muted',
+        ]}
+        title={task.title}
+      >
+        {task.title}
       </p>
-    {/if}
-    <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+      {#if task.description}
+        <p
+          class="mt-1 line-clamp-3 wrap-anywhere whitespace-pre-line text-muted desk:line-clamp-1 desk:leading-snug desk:whitespace-normal"
+        >
+          {task.description}
+        </p>
+      {/if}
+    </div>
+    <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted desk:mt-1">
       {#if resolution === null}
         {#if due}
           <span

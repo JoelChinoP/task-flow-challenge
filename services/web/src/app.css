@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/schibsted-grotesk';
 
+/* Room for a layout without page scroll. Smaller windows, or a high zoom, scroll as usual. */
+@custom-variant desk (@media (width >= 64rem) and (height >= 40rem));
+
 @theme {
   --font-sans: 'Schibsted Grotesk Variable', sans-serif;
 
@@ -23,6 +26,15 @@
 }
 
 @layer base {
+  /* The width must not change when the scrollbar comes and goes. */
+  html {
+    scrollbar-gutter: stable;
+
+    @variant desk {
+      scrollbar-gutter: auto;
+    }
+  }
+
   body {
     @apply bg-canvas font-sans text-ink antialiased;
   }
@@ -40,7 +52,7 @@
 @layer components {
   /* Same split before and after signing in: the dark panel stays in place and becomes the report. */
   .split {
-    @apply min-h-dvh lg:grid lg:grid-cols-[minmax(0,1fr)_25rem];
+    @apply min-h-dvh lg:grid lg:grid-cols-[minmax(0,1fr)_25rem] desk:h-dvh desk:overflow-hidden;
   }
 
   /* Busy buttons use aria-disabled instead of disabled so they keep keyboard focus. */

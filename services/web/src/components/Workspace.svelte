@@ -11,9 +11,9 @@
 <svelte:window onfocus={() => workspace.tasks.sync()} />
 
 <div class="split">
-  <div class="min-w-0">
+  <div class="min-w-0 desk:flex desk:h-dvh desk:flex-col">
     <header class="sticky top-0 z-10 border-b border-line bg-surface">
-      <div class="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3 sm:px-8">
+      <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-8 desk:py-2">
         <img src="/favicon.svg" alt="" width="40" height="40" />
         <div class="min-w-0 flex-1">
           <h1 class="leading-tight font-bold">TaskFlow</h1>
@@ -25,9 +25,13 @@
         </button>
       </div>
     </header>
-    <main class="mx-auto max-w-3xl px-4 pt-8 pb-12 sm:px-8 lg:pt-12">
+    <main
+      class="mx-auto w-full max-w-7xl px-4 pt-8 pb-12 sm:px-8 desk:min-h-0 desk:flex-1 desk:py-5"
+    >
       <TasksPanel tasks={workspace.tasks} />
     </main>
   </div>
-  <aside class="bg-pine text-white"><ReportPanel report={workspace.report} /></aside>
+  <aside class="bg-pine text-white desk:overflow-y-auto">
+    <ReportPanel report={workspace.report} />
+  </aside>
 </div>

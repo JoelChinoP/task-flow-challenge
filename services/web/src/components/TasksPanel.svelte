@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Plus from '@lucide/svelte/icons/plus';
   import Search from '@lucide/svelte/icons/search';
   import { onMount, tick } from 'svelte';
   import { flip } from 'svelte/animate';
@@ -8,9 +10,8 @@
   import type { TaskCounts, TaskFilter, TaskQuery } from '../api/types';
   import type { TasksState } from '../state/tasks.svelte';
   import DeleteDialog from './DeleteDialog.svelte';
-  import EditDialog from './EditDialog.svelte';
   import Pagination from './Pagination.svelte';
-  import NewTaskForm from './NewTaskForm.svelte';
+  import TaskDialog from './TaskDialog.svelte';
   import TaskItem from './TaskItem.svelte';
 
   let { tasks }: { tasks: TasksState } = $props();
@@ -20,7 +21,7 @@
       value: 'ALL',
       label: 'Todas',
       count: 'all',
-      empty: 'Aún no tienes tareas. Escribe la primera arriba.',
+      empty: 'Aún no tienes tareas. Crea la primera.',
     },
     {
       value: 'PENDING',
@@ -59,7 +60,8 @@
     return () => clearInterval(timer);
   });
 
-  let list: HTMLDivElement;
+  let toolbar: HTMLDivElement;
+  let viewport: HTMLDivElement;
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   function search(event: Event & { currentTarget: HTMLInputElement }) {
@@ -70,7 +72,7 @@
 
   async function goTo(page: number) {
     await tasks.show({ page });
-    list.scrollIntoView({
+    toolbar.scrollIntoView({
       behavior: prefersReducedMotion.current ? 'instant' : 'smooth',
       block: 'start',
     });
@@ -78,9 +80,26 @@
 
   let heading: HTMLHeadingElement | null = null;
   let deleteDialog: DeleteDialog;
-  let editDialog: EditDialog;
+  let taskDialog: TaskDialog;
 
-  onMount(() => heading?.focus());
+  /** Height of a row in the layout without scroll: `h-16` in the list below. */
+  const ROW_REM = 4;
+
+  function fitRows() {
+    // Only that layout hides the overflow; elsewhere the page scrolls and its size is fixed.
+    if (getComputedStyle(viewport).overflowY !== 'hidden') return tasks.fit(10);
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    tasks.fit(Math.max(1, Math.floor(viewport.clientHeight / (ROW_REM * rem))));
+  }
+
+  onMount(() => {
+    heading?.focus();
+    fitRows();
+    void tasks.load();
+    const observer = new ResizeObserver(fitRows);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  });
 
   /** The control that started an action may be gone once it ends; do not leave focus nowhere. */
   async function keepFocus(action?: Promise<void>) {
@@ -96,66 +115,88 @@
   }
 </script>
 
-<section aria-labelledby="tasks-heading">
-  <h2
-    class="text-4xl font-bold tracking-tight"
-    id="tasks-heading"
-    tabindex="-1"
-    bind:this={heading}
-  >
-    Tus tareas
-  </h2>
-  <p class="mt-1 mb-8 text-lg text-muted">{summary}</p>
-
-  <NewTaskForm {tasks} />
-
-  <div class="mt-8 flex scroll-mt-24 flex-col gap-3 sm:flex-row" bind:this={list}>
-    <div class="relative flex-1">
-      <Search class="absolute top-3 left-4 text-muted" size={20} aria-hidden="true" />
-      <input
-        class="field rounded-full pl-11"
-        type="search"
-        placeholder="Buscar en tus tareas"
-        aria-label="Buscar en tus tareas"
-        maxlength="100"
-        disabled={tasks.status === 'loading'}
-        value={tasks.query.search}
-        oninput={search}
-      />
-    </div>
-    <select
-      class="field w-auto cursor-pointer rounded-full"
-      aria-label="Ordenar"
-      disabled={tasks.status === 'loading'}
-      value={tasks.query.sort}
-      onchange={(event) => tasks.show({ sort: event.currentTarget.value as TaskQuery['sort'] })}
+<section class="desk:flex desk:h-full desk:flex-col" aria-labelledby="tasks-heading">
+  <!-- Title, search and button share a line when there is room, which leaves more for the rows. -->
+  <div class="grid grid-cols-[1fr_auto] items-center gap-4 xl:grid-cols-[auto_minmax(0,1fr)_auto]">
+    <h2
+      class="text-2xl font-bold tracking-tight sm:text-4xl"
+      id="tasks-heading"
+      tabindex="-1"
+      bind:this={heading}
     >
-      <option value="recent">Más recientes primero</option>
-      <option value="due">Próximas a vencer primero</option>
-    </select>
+      Tus tareas
+    </h2>
+    <button
+      class="btn btn-primary xl:order-last"
+      type="button"
+      aria-disabled={!tasks.canCreate}
+      onclick={() => tasks.canCreate && taskDialog.open(null)}
+    >
+      <Plus size={18} aria-hidden="true" />
+      Nueva tarea
+    </button>
+    <div
+      class="col-span-2 flex scroll-mt-24 flex-col gap-3 sm:flex-row xl:col-span-1"
+      bind:this={toolbar}
+    >
+      <div class="relative flex-1">
+        <Search class="absolute top-3 left-4 text-muted" size={20} aria-hidden="true" />
+        <input
+          class="field rounded-full pl-11"
+          type="search"
+          placeholder="Buscar en tus tareas"
+          aria-label="Buscar en tus tareas"
+          maxlength="100"
+          disabled={tasks.status === 'loading'}
+          value={tasks.query.search}
+          oninput={search}
+        />
+      </div>
+      <div class="relative">
+        <select
+          class="field cursor-pointer appearance-none rounded-full pr-11"
+          aria-label="Ordenar"
+          disabled={tasks.status === 'loading'}
+          value={tasks.query.sort}
+          onchange={(event) => tasks.show({ sort: event.currentTarget.value as TaskQuery['sort'] })}
+        >
+          <option value="recent">Más recientes primero</option>
+          <option value="due">Próximas a vencer primero</option>
+        </select>
+        <ChevronDown
+          class="pointer-events-none absolute top-3 right-4 text-muted"
+          size={20}
+          aria-hidden="true"
+        />
+      </div>
+    </div>
   </div>
 
-  <fieldset class="my-3 flex flex-wrap gap-1" disabled={tasks.status === 'loading'}>
-    <legend class="sr-only">Filtrar tareas</legend>
-    {#each FILTERS as { value, label, count } (value)}
-      <label
-        class="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-2.5 font-semibold text-muted hover:text-ink has-checked:bg-ink has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-action max-sm:text-sm sm:px-4"
-      >
-        <input
-          class="sr-only"
-          type="radio"
-          name="filter"
-          {value}
-          checked={tasks.query.filter === value}
-          onchange={() => tasks.show({ filter: value })}
-        />
-        {label}
-        {#if tasks.status === 'ready'}
-          <span class="text-sm font-normal tabular-nums">{tasks.counts[count]}</span>
-        {/if}
-      </label>
-    {/each}
-  </fieldset>
+  <!-- Reversed so that the summary goes above the filters when both do not fit. -->
+  <div class="my-3 flex flex-wrap-reverse items-center justify-between gap-x-4 gap-y-2">
+    <fieldset class="flex flex-wrap gap-1" disabled={tasks.status === 'loading'}>
+      <legend class="sr-only">Filtrar tareas</legend>
+      {#each FILTERS as { value, label, count } (value)}
+        <label
+          class="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-2.5 font-semibold text-muted hover:text-ink has-checked:bg-ink has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-action max-sm:text-sm sm:px-4"
+        >
+          <input
+            class="sr-only"
+            type="radio"
+            name="filter"
+            {value}
+            checked={tasks.query.filter === value}
+            onchange={() => tasks.show({ filter: value })}
+          />
+          {label}
+          {#if tasks.status === 'ready'}
+            <span class="text-sm font-normal tabular-nums">{tasks.counts[count]}</span>
+          {/if}
+        </label>
+      {/each}
+    </fieldset>
+    <p class="text-muted">{summary}</p>
+  </div>
 
   <p class="sr-only" role="status">{tasks.announcement}</p>
 
@@ -184,58 +225,65 @@
     {/if}
   </div>
 
-  {#if tasks.status === 'failed' && tasks.loadError}
-    <div class="message message-error" role="alert">
-      <p class="mb-3">No se pudieron cargar las tareas. {describeError(tasks.loadError)}</p>
-      <button class="btn btn-quiet" type="button" onclick={() => keepFocus(tasks.load())}>
-        Reintentar
-      </button>
-    </div>
-  {:else if tasks.status !== 'ready'}
-    <p class="py-8 text-muted" role="status">Cargando tareas…</p>
-  {:else if tasks.items.length === 0 && tasks.total === 0}
-    <p class="rounded-2xl border-2 border-dashed border-line px-6 py-12 text-center text-muted">
-      {empty}
-    </p>
-  {:else}
-    <!-- The delay keeps quick answers from flickering. -->
-    <ul
-      class={[
-        'divide-y divide-line rounded-2xl bg-surface px-2 transition-opacity sm:px-3',
-        tasks.switching && 'opacity-50 delay-150',
-      ]}
-      aria-busy={tasks.switching}
-    >
-      {#each tasks.items as task (task.id)}
-        <li
-          aria-busy={tasks.busy.has(task.id)}
-          animate:flip={motion}
-          transition:slide={motion}
-          onoutroend={() => keepFocus()}
-        >
-          <TaskItem
-            {task}
-            busy={tasks.busy.has(task.id)}
-            {now}
-            ontoggle={() =>
-              keepFocus(
-                tasks.change(task, { status: task.status === 'PENDING' ? 'COMPLETED' : 'PENDING' }),
-              )
-            }
-            onedit={() => editDialog.open(task)}
-            ondelete={() => deleteDialog.open(task)}
-          />
-        </li>
-      {/each}
-    </ul>
-    {#if tasks.pages > 1}
-      <Pagination page={tasks.query.page} pages={tasks.pages} onchange={goTo} />
+  <div class="desk:min-h-0 desk:flex-1 desk:overflow-hidden" bind:this={viewport}>
+    {#if tasks.status === 'failed' && tasks.loadError}
+      <div class="message message-error" role="alert">
+        <p class="mb-3">No se pudieron cargar las tareas. {describeError(tasks.loadError)}</p>
+        <button class="btn btn-quiet" type="button" onclick={() => keepFocus(tasks.load())}>
+          Reintentar
+        </button>
+      </div>
+    {:else if tasks.status !== 'ready'}
+      <p class="py-8 text-muted" role="status">Cargando tareas…</p>
+    {:else if tasks.items.length === 0 && tasks.total === 0}
+      <p class="rounded-2xl border-2 border-dashed border-line px-6 py-12 text-center text-muted">
+        {empty}
+      </p>
+    {:else}
+      <!-- The delay keeps quick answers from flickering. -->
+      <ul
+        class={[
+          'rounded-2xl bg-surface px-2 transition-opacity sm:px-3',
+          tasks.switching && 'opacity-50 delay-150',
+        ]}
+        aria-busy={tasks.switching}
+      >
+        {#each tasks.items as task (task.id)}
+          <li
+            class="border-line not-last:border-b desk:flex desk:h-16 desk:flex-col desk:justify-center"
+            aria-busy={tasks.busy.has(task.id)}
+            animate:flip={motion}
+            transition:slide={motion}
+            onoutroend={() => keepFocus()}
+          >
+            <TaskItem
+              {task}
+              busy={tasks.busy.has(task.id)}
+              {now}
+              ontoggle={() =>
+                keepFocus(
+                  tasks.change(task, {
+                    status: task.status === 'PENDING' ? 'COMPLETED' : 'PENDING',
+                  }),
+                )
+              }
+              onedit={() => taskDialog.open(task)}
+              ondelete={() => deleteDialog.open(task)}
+            />
+          </li>
+        {/each}
+      </ul>
     {/if}
-  {/if}
+  </div>
+  <!-- Always there in the layout without scroll, so that the room for rows does not change. -->
+  <div class={tasks.pages === 1 ? 'hidden desk:block' : ''}>
+    <Pagination page={tasks.query.page} pages={tasks.pages} onchange={goTo} />
+  </div>
 
-  <EditDialog
-    bind:this={editDialog}
-    onsave={(task, details) => keepFocus(tasks.change(task, details))}
+  <TaskDialog
+    bind:this={taskDialog}
+    {tasks}
+    onedit={(task, details) => keepFocus(tasks.change(task, details))}
   />
   <DeleteDialog bind:this={deleteDialog} onconfirm={(task) => keepFocus(tasks.remove(task))} />
 </section>

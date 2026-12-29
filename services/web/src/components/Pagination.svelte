@@ -11,7 +11,7 @@
   let { page, pages, onchange }: Props = $props();
 </script>
 
-<nav class="mt-4 flex items-center justify-between gap-3" aria-label="Páginas de tareas">
+<nav class="mt-3 flex items-center justify-between gap-3" aria-label="Páginas de tareas">
   <button
     class="btn btn-quiet max-sm:px-3"
     type="button"

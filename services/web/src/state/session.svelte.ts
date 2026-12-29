@@ -85,7 +85,6 @@ export class SessionState {
       void report.follow(tasks.counts.pending, tasks.counts.completed);
     });
     this.workspace = { email: session.email, tasks, report };
-    void tasks.load();
   }
 
   #expire(): void {
