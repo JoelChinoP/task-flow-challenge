@@ -1,7 +1,7 @@
 import { SvelteSet } from 'svelte/reactivity';
 import type { TasksApi } from '../api/client';
 import { toApiError, type ApiError } from '../api/errors';
-import type { Task, TaskStatus } from '../api/types';
+import type { Task, TaskChanges, TaskDetails, TaskStatus } from '../api/types';
 
 export type TaskFilter = 'ALL' | TaskStatus;
 
@@ -71,14 +71,14 @@ export class TasksState {
     this.#onsync();
   }
 
-  /** Resolves to whether the task was created, so the form knows if it can clear the title. */
-  async create(title: string): Promise<boolean> {
+  /** Resolves to whether the task was created, so the form knows if it can be cleared. */
+  async create(details: TaskDetails): Promise<boolean> {
     if (!this.canCreate) return false;
     this.creating = true;
     this.#changes++;
     this.createError = null;
     try {
-      const task = await this.#api.create(title);
+      const task = await this.#api.create(details);
       this.items = [task, ...this.items.filter((item) => item.id !== task.id)];
       if (this.filter === 'COMPLETED') this.filter = 'ALL';
       this.announcement = `Tarea creada: ${task.title}`;
@@ -93,20 +93,20 @@ export class TasksState {
     }
   }
 
-  setStatus(task: Task, status: TaskStatus): Promise<void> {
-    return this.#change(
+  change(task: Task, changes: TaskChanges): Promise<void> {
+    return this.#run(
       task,
       async () => {
-        const updated = await this.#api.setStatus(task.id, status);
+        const updated = await this.#api.change(task.id, changes);
         this.items = this.items.map((item) => (item.id === updated.id ? updated : item));
-        this.announcement = `Tarea ${status === 'COMPLETED' ? 'completada' : 'reabierta'}: ${task.title}`;
+        this.announcement = `Tarea ${describeChange(changes)}: ${updated.title}`;
       },
-      () => this.setStatus(task, status),
+      () => this.change(task, changes),
     );
   }
 
   remove(task: Task): Promise<void> {
-    return this.#change(
+    return this.#run(
       task,
       async () => {
         await this.#api.remove(task.id);
@@ -117,7 +117,7 @@ export class TasksState {
     );
   }
 
-  async #change(task: Task, apply: () => Promise<void>, retry: () => Promise<void>): Promise<void> {
+  async #run(task: Task, apply: () => Promise<void>, retry: () => Promise<void>): Promise<void> {
     if (this.status !== 'ready' || this.busy.has(task.id)) return;
     this.busy.add(task.id);
     this.#changes++;
@@ -142,4 +142,9 @@ export class TasksState {
   #drop(task: Task): void {
     this.items = this.items.filter((item) => item.id !== task.id);
   }
+}
+
+function describeChange({ status }: TaskChanges): string {
+  if (!status) return 'actualizada';
+  return status === 'COMPLETED' ? 'completada' : 'reabierta';
 }

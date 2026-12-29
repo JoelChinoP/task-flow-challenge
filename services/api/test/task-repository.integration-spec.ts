@@ -3,6 +3,7 @@ import { PrismaService } from '../src/database/prisma.service.js';
 import { Task } from '../src/tasks/domain/task.js';
 import { PrismaTaskRepository } from '../src/tasks/infrastructure/prisma-task.repository.js';
 
+const details = (title: string) => ({ title, description: null, dueDate: null });
 const databaseUrl = process.env['TEST_DATABASE_URL'];
 
 /** Needs a migrated database: DATABASE_URL=$TEST_DATABASE_URL prisma migrate deploy */
@@ -27,17 +28,17 @@ const databaseUrl = process.env['TEST_DATABASE_URL'];
   });
 
   it('rolls back the task change when its event cannot be stored', async () => {
-    const { id } = (await repository.insert(Task.create(ownerId, 'Atomic', now))).props;
+    const { id } = (await repository.insert(Task.create(ownerId, details('Atomic'), now))).props;
 
     // NOT VALID skips the stored rows, so only new events are rejected.
     await prisma.$executeRaw`
       ALTER TABLE outbox_events ADD CONSTRAINT reject_new CHECK (false) NOT VALID`;
     try {
-      await expect(repository.insert(Task.create(ownerId, 'Never stored', now))).rejects.toThrow(
-        'reject_new',
-      );
       await expect(
-        repository.update(id, ownerId, (task) => task.changeStatus('COMPLETED', now)),
+        repository.insert(Task.create(ownerId, details('Never stored'), now)),
+      ).rejects.toThrow('reject_new');
+      await expect(
+        repository.update(id, ownerId, (task) => task.change({ status: 'COMPLETED' }, now)),
       ).rejects.toThrow('reject_new');
     } finally {
       await prisma.$executeRaw`ALTER TABLE outbox_events DROP CONSTRAINT reject_new`;
@@ -47,8 +48,25 @@ const databaseUrl = process.env['TEST_DATABASE_URL'];
     expect(tasks.map(({ props }) => props)).toMatchObject([{ id, status: 'PENDING', version: 1 }]);
   });
 
+  it('stores the due date as the same calendar day, and edits without an event', async () => {
+    const { id } = (
+      await repository.insert(
+        Task.create(ownerId, { ...details('Due'), dueDate: '2027-01-31' }, now),
+      )
+    ).props;
+    const eventsBefore = await prisma.outboxEvent.count();
+    await repository.update(id, ownerId, (task) => task.change({ description: 'Notes' }, now));
+
+    const [day] = await prisma.$queryRaw<[object]>`
+      SELECT due_date::text AS due, version FROM tasks WHERE id = ${id}::uuid`;
+    expect(day).toEqual({ due: '2027-01-31', version: 2 });
+    const stored = (await repository.list(ownerId)).find(({ props }) => props.id === id);
+    expect(stored?.props).toMatchObject({ dueDate: '2027-01-31', description: 'Notes' });
+    await expect(prisma.outboxEvent.count()).resolves.toBe(eventsBefore);
+  });
+
   it('hides a deleted task but keeps its row', async () => {
-    const { id } = (await repository.insert(Task.create(ownerId, 'Deleted', now))).props;
+    const { id } = (await repository.insert(Task.create(ownerId, details('Deleted'), now))).props;
     await repository.update(id, ownerId, (current) => current.delete(now));
 
     const listed = await repository.list(ownerId);
@@ -63,13 +81,16 @@ const databaseUrl = process.env['TEST_DATABASE_URL'];
   });
 
   it('gives every concurrent change its own version and event', async () => {
-    const { id } = (await repository.insert(Task.create(ownerId, 'Contended', now))).props;
+    const { id } = (await repository.insert(Task.create(ownerId, details('Contended'), now))).props;
     const eventsBefore = await prisma.outboxEvent.count();
 
     await Promise.all(
       Array.from({ length: 20 }, () =>
         repository.update(id, ownerId, (current) =>
-          current.changeStatus(current.props.status === 'PENDING' ? 'COMPLETED' : 'PENDING', now),
+          current.change(
+            { status: current.props.status === 'PENDING' ? 'COMPLETED' : 'PENDING' },
+            now,
+          ),
         ),
       ),
     );
@@ -80,7 +101,7 @@ const databaseUrl = process.env['TEST_DATABASE_URL'];
   });
 
   it('gets every id from the database as a UUID v7', async () => {
-    await repository.insert(Task.create(ownerId, 'Identified', now));
+    await repository.insert(Task.create(ownerId, details('Identified'), now));
 
     const versions = await prisma.$queryRaw`
       SELECT DISTINCT uuid_extract_version(id)::int AS version

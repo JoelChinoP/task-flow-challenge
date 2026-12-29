@@ -1,23 +1,27 @@
 <script lang="ts">
   import Check from '@lucide/svelte/icons/check';
+  import CalendarDays from '@lucide/svelte/icons/calendar-days';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+  import Pencil from '@lucide/svelte/icons/pencil';
   import Timer from '@lucide/svelte/icons/timer';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { Task } from '../api/types';
-  import { formatDate, formatDuration } from '../lib/format';
+  import { describeDueDate, formatDate, formatDuration } from '../lib/format';
 
   interface Props {
     task: Task;
     busy: boolean;
     ontoggle: () => void;
+    onedit: () => void;
     ondelete: () => void;
   }
 
-  let { task, busy, ontoggle, ondelete }: Props = $props();
+  let { task, busy, ontoggle, onedit, ondelete }: Props = $props();
 
   const completed = $derived(task.status === 'COMPLETED');
   const action = $derived(completed ? 'Reabrir' : 'Completar');
   const date = $derived(task.completedAt ?? task.createdAt);
+  const due = $derived(task.dueDate === null || completed ? null : describeDueDate(task.dueDate));
   /** Seconds from creation to completion: what the report averages. */
   const resolution = $derived(
     task.completedAt === null
@@ -59,9 +63,23 @@
     <p class={['text-lg leading-snug font-semibold wrap-anywhere', completed && 'text-muted']}>
       {task.title}
     </p>
-    <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+    {#if task.description}
+      <p class="mt-1 line-clamp-3 wrap-anywhere whitespace-pre-line text-muted">
+        {task.description}
+      </p>
+    {/if}
+    <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
       {#if resolution === null}
-        <span class="chip bg-amber-soft text-ink">Pendiente</span>
+        {#if due}
+          <span
+            class={['chip', due.overdue ? 'bg-danger-soft text-danger' : 'bg-amber-soft text-ink']}
+          >
+            <CalendarDays size={14} aria-hidden="true" />
+            {due.text}
+          </span>
+        {:else}
+          <span class="chip bg-amber-soft text-ink">Pendiente</span>
+        {/if}
         <span>Creada el <time datetime={date}>{formatDate(date)}</time></span>
       {:else}
         <span class="chip bg-action-soft text-action-dark">
@@ -73,6 +91,16 @@
     </p>
   </div>
 
+  <button
+    class="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted not-aria-disabled:hover:bg-action-soft not-aria-disabled:hover:text-action-dark aria-disabled:cursor-default aria-disabled:opacity-60"
+    type="button"
+    title="Editar"
+    aria-disabled={busy}
+    aria-label={`Editar «${task.title}»`}
+    onclick={() => !busy && onedit()}
+  >
+    <Pencil size={18} aria-hidden="true" />
+  </button>
   <button
     class="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted not-aria-disabled:hover:bg-danger-soft not-aria-disabled:hover:text-danger aria-disabled:cursor-default aria-disabled:opacity-60"
     type="button"

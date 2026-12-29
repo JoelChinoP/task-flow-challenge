@@ -1,10 +1,13 @@
 <script lang="ts">
   import { describeError, isOutcomeUnknown } from '../lib/messages';
   import type { TasksState } from '../state/tasks.svelte';
+  import TaskFields from './TaskFields.svelte';
 
   let { tasks }: { tasks: TasksState } = $props();
 
   let title = $state('');
+  let description = $state('');
+  let dueDate = $state('');
   let blank = $state(false);
   let input: HTMLInputElement;
   let form: HTMLFormElement | null = null;
@@ -13,7 +16,7 @@
     if (blank) return 'Escribe un título para la tarea.';
     if (!tasks.createError) return null;
     const reason = describeError(tasks.createError, {
-      VALIDATION_ERROR: 'El título debe tener entre 1 y 200 caracteres.',
+      VALIDATION_ERROR: 'Revisa el título, la descripción y la fecha.',
     });
     return isOutcomeUnknown(tasks.createError)
       ? `${reason} La tarea podría haberse guardado: compruébalo en la lista antes de repetir.`
@@ -25,7 +28,13 @@
     if (!tasks.canCreate) return;
     const trimmed = title.trim();
     blank = trimmed === '';
-    if (!blank && (await tasks.create(trimmed))) title = '';
+    if (blank) return input.focus();
+    const details = {
+      title: trimmed,
+      description: description.trim() || null,
+      dueDate: dueDate || null,
+    };
+    if (await tasks.create(details)) title = description = dueDate = '';
     // Ready for the next one, unless the user has already moved elsewhere.
     if (form?.contains(document.activeElement)) input.focus();
   }
@@ -51,6 +60,14 @@
       {tasks.creating ? 'Creando…' : 'Crear tarea'}
     </button>
   </div>
+  <details class="mt-2">
+    <summary class="inline-flex min-h-11 cursor-pointer items-center font-semibold text-action">
+      Añadir descripción y vencimiento
+    </summary>
+    <div class="mt-2 flex flex-col gap-4">
+      <TaskFields bind:description bind:dueDate readonly={tasks.creating} />
+    </div>
+  </details>
   <div id="title-error" role="alert">
     {#if error}<p class="message message-error mt-3">{error}</p>{/if}
   </div>

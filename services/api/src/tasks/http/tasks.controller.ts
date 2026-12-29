@@ -22,7 +22,7 @@ import { Authenticated, CurrentUserId } from '../../auth/http/authenticated.js';
 import { ErrorResponse } from '../../http/error.response.js';
 import { TasksService } from '../application/tasks.service.js';
 import {
-  ChangeStatusRequest,
+  ChangeTaskRequest,
   CreateTaskRequest,
   ListTasksQuery,
   TaskListResponse,
@@ -50,20 +50,20 @@ export class TasksController {
   @ApiCreatedResponse({ type: TaskResponse })
   async create(
     @CurrentUserId() userId: string,
-    @Body() { title }: CreateTaskRequest,
+    @Body() { title, description = null, dueDate = null }: CreateTaskRequest,
   ): Promise<TaskResponse> {
-    return TaskResponse.from(await this.tasks.create(userId, title));
+    return TaskResponse.from(await this.tasks.create(userId, { title, description, dueDate }));
   }
 
   @Patch(':id')
   @ApiOkResponse({ type: TaskResponse })
   @ApiNotFoundResponse({ type: ErrorResponse, description: 'TASK_NOT_FOUND' })
-  async changeStatus(
+  async change(
     @CurrentUserId() userId: string,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() { status }: ChangeStatusRequest,
+    @Body() changes: ChangeTaskRequest,
   ): Promise<TaskResponse> {
-    return TaskResponse.from(await this.tasks.changeStatus(userId, id, status));
+    return TaskResponse.from(await this.tasks.change(userId, id, changes));
   }
 
   @Delete(':id')

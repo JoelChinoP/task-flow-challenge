@@ -248,6 +248,55 @@ describe('tasks', () => {
     );
   });
 
+  it('creates a task with description and due date', async () => {
+    let sent: unknown;
+    const created = task('3', 'Demo', { description: 'Llevar cable', dueDate: '2020-01-31' });
+    const { api, user } = await openWorkspace({
+      'POST /tasks': ({ body }) => {
+        sent = body;
+        return json(created, 201);
+      },
+    });
+    await taskItem('Preparar demo');
+    api.routes['GET /tasks'] = () => items(created, demo, review);
+    const form = within(screen.getByLabelText('Nueva tarea').closest('form')!);
+    await user.type(form.getByLabelText('Nueva tarea'), 'Demo');
+    await user.type(form.getByLabelText('Descripción'), ' Llevar cable ');
+    await user.type(form.getByLabelText('Vence el'), '2020-01-31');
+    await user.click(button('Crear tarea'));
+
+    await screen.findByText('Llevar cable');
+    expect(screen.getByText('Venció el 31 ene 2020')).toBeTruthy();
+    expect(sent).toEqual({ title: 'Demo', description: 'Llevar cable', dueDate: '2020-01-31' });
+    expect(form.getByLabelText<HTMLTextAreaElement>('Descripción').value).toBe('');
+  });
+
+  it('edits a task, clearing what is left empty', async () => {
+    let sent: unknown;
+    const original = task('1', 'Preparar demo', { description: 'Notas', dueDate: '2027-01-31' });
+    const edited = { ...original, title: 'Ensayar demo', dueDate: null };
+    const { api, user } = await openWorkspace({
+      'GET /tasks': () => items(original),
+      'PATCH /tasks/1': ({ body }) => {
+        sent = body;
+        return json(edited);
+      },
+    });
+    await taskItem('Preparar demo');
+    await user.click(button('Editar «Preparar demo»'));
+    const dialog = within(screen.getByRole('dialog', { name: 'Editar tarea' }));
+    const title = dialog.getByLabelText<HTMLInputElement>('Título');
+    expect(title.value).toBe('Preparar demo');
+    api.routes['GET /tasks'] = () => items(edited);
+    await user.clear(title);
+    await user.type(title, 'Ensayar demo');
+    await user.clear(dialog.getByLabelText('Vence el'));
+    await user.click(dialog.getByRole('button', { name: 'Guardar cambios' }));
+
+    await taskItem('Ensayar demo');
+    expect(sent).toEqual({ title: 'Ensayar demo', description: 'Notas', dueDate: null });
+  });
+
   it('deletes only after confirmation', async () => {
     const { api, user } = await openWorkspace({
       'DELETE /tasks/1': () => new Response(null, { status: 204 }),

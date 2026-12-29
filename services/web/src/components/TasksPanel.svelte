@@ -6,6 +6,7 @@
   import { describeError } from '../lib/messages';
   import type { TaskFilter, TasksState } from '../state/tasks.svelte';
   import DeleteDialog from './DeleteDialog.svelte';
+  import EditDialog from './EditDialog.svelte';
   import NewTaskForm from './NewTaskForm.svelte';
   import TaskItem from './TaskItem.svelte';
 
@@ -33,7 +34,8 @@
   const motion = { duration: prefersReducedMotion.current ? 0 : 220 };
 
   let heading: HTMLHeadingElement | null = null;
-  let dialog: DeleteDialog;
+  let deleteDialog: DeleteDialog;
+  let editDialog: EditDialog;
 
   onMount(() => heading?.focus());
 
@@ -132,14 +134,21 @@
             {task}
             busy={tasks.busy.has(task.id)}
             ontoggle={() =>
-              keepFocus(tasks.setStatus(task, task.status === 'PENDING' ? 'COMPLETED' : 'PENDING'))
+              keepFocus(
+                tasks.change(task, { status: task.status === 'PENDING' ? 'COMPLETED' : 'PENDING' }),
+              )
             }
-            ondelete={() => dialog.open(task)}
+            onedit={() => editDialog.open(task)}
+            ondelete={() => deleteDialog.open(task)}
           />
         </li>
       {/each}
     </ul>
   {/if}
 
-  <DeleteDialog bind:this={dialog} onconfirm={(task) => keepFocus(tasks.remove(task))} />
+  <EditDialog
+    bind:this={editDialog}
+    onsave={(task, details) => keepFocus(tasks.change(task, details))}
+  />
+  <DeleteDialog bind:this={deleteDialog} onconfirm={(task) => keepFocus(tasks.remove(task))} />
 </section>

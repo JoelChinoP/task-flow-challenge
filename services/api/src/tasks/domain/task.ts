@@ -4,11 +4,24 @@ export const TASK_STATUSES = ['PENDING', 'COMPLETED'] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
 export const MAX_TITLE_LENGTH = 200;
+export const MAX_DESCRIPTION_LENGTH = 2000;
 
-export interface TaskProps {
+/** What the user writes about a task. */
+export interface TaskDetails {
+  title: string;
+  description: string | null;
+  /** Calendar day, YYYY-MM-DD. */
+  dueDate: string | null;
+}
+
+/** A missing or undefined field keeps its value; null clears it. */
+export type TaskChanges = {
+  [Field in keyof TaskDetails]?: TaskDetails[Field] | undefined;
+} & { status?: TaskStatus | undefined };
+
+export interface TaskProps extends TaskDetails {
   id: string;
   ownerId: string;
-  title: string;
   status: TaskStatus;
   version: number;
   createdAt: Date;
@@ -31,17 +44,20 @@ export interface TaskEvent {
 
 export interface TaskChange {
   task: Task;
-  event: TaskEvent;
+  /** Null when only the details changed: no consumer depends on them. */
+  event: TaskEvent | null;
 }
 
-/** Immutable. Each transition returns the new state and the event that describes it. */
+/** Immutable. Each transition returns the new state and the event that describes it, if any. */
 export class Task {
   private constructor(readonly props: Readonly<TaskProps>) {}
 
-  static create(ownerId: string, title: string, now: Date): NewTask {
+  static create(ownerId: string, details: TaskDetails, now: Date): NewTask {
     return {
       ownerId,
-      title: parseTitle(title),
+      title: parseTitle(details.title),
+      description: parseDescription(details.description),
+      dueDate: details.dueDate,
       status: 'PENDING',
       version: 1,
       createdAt: now,
@@ -58,32 +74,49 @@ export class Task {
 
   /** The event of a task that has just been stored for the first time. */
   createdEvent(): TaskEvent {
-    return this.withEvent('created', this.props.createdAt).event;
+    return this.event('created', this.props.createdAt);
   }
 
-  /** Returns null when the task already has that status: nothing happened. */
-  changeStatus(status: TaskStatus, now: Date): TaskChange | null {
-    if (status === this.props.status) return null;
-    const completed = status === 'COMPLETED';
+  /** Returns null when the task already is as requested: nothing happened. */
+  change(changes: TaskChanges, now: Date): TaskChange | null {
+    const { props } = this;
+    const title = changes.title === undefined ? props.title : parseTitle(changes.title);
+    const description =
+      changes.description === undefined ? props.description : parseDescription(changes.description);
+    const dueDate = changes.dueDate === undefined ? props.dueDate : changes.dueDate;
+    const status = changes.status ?? props.status;
+
+    const statusChanged = status !== props.status;
+    const detailsChanged =
+      title !== props.title || description !== props.description || dueDate !== props.dueDate;
+    if (!statusChanged && !detailsChanged) return null;
+
     const at = this.notBeforeLastChange(now);
-    return new Task({
-      ...this.props,
-      status,
-      version: this.props.version + 1,
+    const next = {
+      ...props,
+      title,
+      description,
+      dueDate,
+      version: props.version + 1,
       updatedAt: at,
-      completedAt: completed ? at : null,
-    }).withEvent(completed ? 'completed' : 'reopened', at);
+    };
+    if (!statusChanged) return { task: new Task(next), event: null };
+
+    const completed = status === 'COMPLETED';
+    const task = new Task({ ...next, status, completedAt: completed ? at : null });
+    return { task, event: task.event(completed ? 'completed' : 'reopened', at) };
   }
 
   /** Deletion also takes a version, so that consumers can order it. */
   delete(now: Date): TaskChange {
     const at = this.notBeforeLastChange(now);
-    return new Task({
+    const task = new Task({
       ...this.props,
       version: this.props.version + 1,
       updatedAt: at,
       deletedAt: at,
-    }).withEvent('deleted', at);
+    });
+    return { task, event: task.event('deleted', at) };
   }
 
   /** The system clock can go back; a task completed before its creation would be invalid. */
@@ -91,27 +124,38 @@ export class Task {
     return now < this.props.updatedAt ? this.props.updatedAt : now;
   }
 
-  private withEvent(type: TaskEventType, occurredAt: Date): TaskChange {
-    return { task: this, event: { type, occurredAt, task: this.props } };
+  private event(type: TaskEventType, occurredAt: Date): TaskEvent {
+    return { type, occurredAt, task: this.props };
   }
 }
 
 function parseTitle(value: string): string {
   const title = value.trim();
-  // Counted in code points, like PostgreSQL, which also cannot store NUL.
-  const length = [...title].length;
-  if (length < 1 || length > MAX_TITLE_LENGTH || title.includes('\0')) {
-    throw new InvalidTitleError();
+  if (title === '' || !isStorable(title, MAX_TITLE_LENGTH)) {
+    throw new InvalidTaskError(
+      `title must have between 1 and ${MAX_TITLE_LENGTH} valid characters`,
+    );
   }
   return title;
 }
 
-export class InvalidTitleError extends AppError {
-  readonly code = 'VALIDATION_ERROR';
-
-  constructor() {
-    super(`title must have between 1 and ${MAX_TITLE_LENGTH} valid characters`);
+function parseDescription(value: string | null): string | null {
+  const description = value?.trim() || null;
+  if (description && !isStorable(description, MAX_DESCRIPTION_LENGTH)) {
+    throw new InvalidTaskError(
+      `description must have at most ${MAX_DESCRIPTION_LENGTH} valid characters`,
+    );
   }
+  return description;
+}
+
+/** Counts code points, like PostgreSQL, which also cannot store NUL. */
+function isStorable(text: string, maxLength: number): boolean {
+  return [...text].length <= maxLength && !text.includes('\0');
+}
+
+export class InvalidTaskError extends AppError {
+  readonly code = 'VALIDATION_ERROR';
 }
 
 export class TaskNotFoundError extends AppError {

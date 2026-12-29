@@ -1,7 +1,7 @@
 import type { NewTask, Task, TaskChange, TaskStatus } from '../domain/task.js';
 
 /**
- * Every write stores the task and its event atomically: both or neither.
+ * Every write stores the task and its event, if it has one, atomically: both or neither.
  * Every lookup is scoped to the owner and skips deleted tasks: a foreign or deleted
  * task looks like a missing one.
  */

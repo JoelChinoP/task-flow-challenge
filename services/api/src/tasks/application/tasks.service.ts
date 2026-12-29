@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { Task, TaskNotFoundError, type TaskStatus } from '../domain/task.js';
+import {
+  InvalidTaskError,
+  Task,
+  TaskNotFoundError,
+  type TaskChanges,
+  type TaskDetails,
+  type TaskStatus,
+} from '../domain/task.js';
 import { TaskRepository } from './task.repository.js';
 
 @Injectable()
@@ -10,13 +17,16 @@ export class TasksService {
     return this.tasks.list(ownerId, status);
   }
 
-  create(ownerId: string, title: string): Promise<Task> {
-    return this.tasks.insert(Task.create(ownerId, title, new Date()));
+  create(ownerId: string, details: TaskDetails): Promise<Task> {
+    return this.tasks.insert(Task.create(ownerId, details, new Date()));
   }
 
-  async changeStatus(ownerId: string, id: string, status: TaskStatus): Promise<Task> {
+  async change(ownerId: string, id: string, changes: TaskChanges): Promise<Task> {
+    if (Object.values(changes).every((value) => value === undefined)) {
+      throw new InvalidTaskError('at least one property to change is required');
+    }
     const task = await this.tasks.update(id, ownerId, (current) =>
-      current.changeStatus(status, new Date()),
+      current.change(changes, new Date()),
     );
     if (!task) throw new TaskNotFoundError();
     return task;

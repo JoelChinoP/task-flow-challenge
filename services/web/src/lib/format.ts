@@ -25,3 +25,17 @@ const preciseDate = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeSty
 
 export const formatDate = (iso: string) => shortDate.format(new Date(iso));
 export const formatPreciseDate = (iso: string) => preciseDate.format(new Date(iso));
+
+// A due date is a day without time zone; parsed as UTC, it has to be shown in UTC.
+const day = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeZone: 'UTC' });
+
+/** What is left until a due date, compared with the current day on this device. */
+export function describeDueDate(dueDate: string, now = new Date()) {
+  // Swedish writes dates as YYYY-MM-DD, so they compare as text.
+  const today = now.toLocaleDateString('sv');
+  if (dueDate === today) return { text: 'Vence hoy', overdue: false };
+  const text = day.format(new Date(dueDate));
+  return dueDate < today
+    ? { text: `Venció el ${text}`, overdue: true }
+    : { text: `Vence el ${text}`, overdue: false };
+}

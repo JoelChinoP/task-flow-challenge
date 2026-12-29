@@ -73,6 +73,8 @@ wait_report "$ANA" 3 0 "report: 3 pending"
 [[ $BODY == *'"averageResolutionSeconds":null'* ]] || fail "average is null without completed tasks"
 pass "average is null without completed tasks"
 
+request "$ANA" PATCH "/tasks/$SECOND" '{"description":"notes","dueDate":"2027-01-31"}'
+expect 200 "edit details of second" '"dueDate":"2027-01-31"'
 set_status "$ANA" "$FIRST" COMPLETED;         expect 200 "complete first" '"version":2'
 set_status "$ANA" "$FIRST" COMPLETED;         expect 200 "completing twice changes nothing" '"version":2'
 set_status "$ANA" "$SECOND" COMPLETED;        expect 200 "complete second"

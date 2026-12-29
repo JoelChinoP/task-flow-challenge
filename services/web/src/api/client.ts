@@ -1,5 +1,5 @@
 import { createRequest, type AuthContext } from './http';
-import type { Credentials, Report, SessionResponse, Task, TaskStatus } from './types';
+import type { Credentials, Report, SessionResponse, Task, TaskChanges, TaskDetails } from './types';
 
 const publicRequest = createRequest();
 const taskPath = (id: string) => `/tasks/${encodeURIComponent(id)}`;
@@ -13,8 +13,8 @@ export const authApi = {
 
 export interface TasksApi {
   list(): Promise<Task[]>;
-  create(title: string): Promise<Task>;
-  setStatus(id: string, status: TaskStatus): Promise<Task>;
+  create(details: TaskDetails): Promise<Task>;
+  change(id: string, changes: TaskChanges): Promise<Task>;
   remove(id: string): Promise<void>;
 }
 
@@ -28,8 +28,8 @@ export function createApi(auth: AuthContext): { tasks: TasksApi; report: ReportA
   return {
     tasks: {
       list: async () => (await request<{ items: Task[] }>('GET', '/tasks')).items,
-      create: (title) => request('POST', '/tasks', { title }),
-      setStatus: (id, status) => request('PATCH', taskPath(id), { status }),
+      create: (details) => request('POST', '/tasks', details),
+      change: (id, changes) => request('PATCH', taskPath(id), changes),
       remove: (id) => request('DELETE', taskPath(id)),
     },
     report: {

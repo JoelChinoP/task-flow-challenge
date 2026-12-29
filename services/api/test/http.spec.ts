@@ -125,6 +125,24 @@ describe('HTTP API', () => {
     expect(tasks.events.map(({ type }) => type)).toEqual(['created', 'completed', 'deleted']);
   });
 
+  it('creates and edits the optional details', async () => {
+    const token = await register('ana@example.com');
+    const { body: task } = await request(
+      'POST',
+      '/tasks',
+      { title: 'Demo', description: ' Notes ', dueDate: '2027-01-31' },
+      token,
+    );
+    expect(task).toMatchObject({ description: 'Notes', dueDate: '2027-01-31' });
+
+    const changes = { title: 'Demo 2', dueDate: null };
+    expect(await request('PATCH', `/tasks/${task.id}`, changes, token)).toMatchObject({
+      status: 200,
+      body: { title: 'Demo 2', description: 'Notes', dueDate: null, version: 2 },
+    });
+    expect(tasks.events.map(({ type }) => type)).toEqual(['created']);
+  });
+
   it('neither bumps the version nor emits an event for the current status', async () => {
     const token = await register('ana@example.com');
     const { body: task } = await request('POST', '/tasks', { title: 'Demo' }, token);
@@ -175,6 +193,12 @@ describe('HTTP API', () => {
     ['an unknown property', 'POST', '/tasks', { title: 'Demo', ownerId: MISSING_ID }],
     ['an array as body', 'POST', '/tasks', []],
     ['an unknown status', 'PATCH', `/tasks/${MISSING_ID}`, { status: 'DONE' }],
+    ['a day that does not exist', 'POST', '/tasks', { title: 'Demo', dueDate: '2027-02-30' }],
+    ['a due date with time', 'POST', '/tasks', { title: 'Demo', dueDate: '2027-01-31T10:00:00Z' }],
+    ['a long description', 'POST', '/tasks', { title: 'Demo', description: 'x'.repeat(2001) }],
+    ['a null title', 'PATCH', `/tasks/${MISSING_ID}`, { title: null }],
+    ['a null status', 'PATCH', `/tasks/${MISSING_ID}`, { status: null }],
+    ['nothing to change', 'PATCH', `/tasks/${MISSING_ID}`, {}],
     ['a missing body', 'PATCH', `/tasks/${MISSING_ID}`, undefined],
     ['an id that is not a UUID', 'DELETE', '/tasks/1', undefined],
     ['an unknown status filter', 'GET', '/tasks?status=DONE', undefined],

@@ -82,7 +82,7 @@ export class InMemoryTaskRepository extends TaskRepository {
     const change = transition(current);
     if (!change) return current;
     this.tasks[index] = change.task;
-    this.events.push(change.event);
+    if (change.event) this.events.push(change.event);
     return change.task;
   }
 

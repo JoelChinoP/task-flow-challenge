@@ -13,7 +13,8 @@ message TaskEvent {
   TaskEventType type = 2;
   string task_id = 3;
   string owner_id = 4;
-  // Starts at 1 and grows by 1 with every change, deletion included.
+  // Starts at 1 and grows with every change, deletion included. Editing the details of
+  // a task takes a version without publishing an event, so consumers may see gaps.
   int32 task_version = 5;
   // State after the change. For deletions, the last state before it.
   TaskStatus status = 6;

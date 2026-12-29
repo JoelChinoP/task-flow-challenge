@@ -30,6 +30,9 @@ model Task {
   id          String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
   ownerId     String     @map("owner_id") @db.Uuid
   title       String     @db.VarChar(200)
+  description String?    @db.VarChar(2000)
+  /// A calendar day, so it means the same in every time zone.
+  dueDate     DateTime?  @map("due_date") @db.Date
   status      TaskStatus
   version     Int
   createdAt   DateTime   @map("created_at") @db.Timestamptz(3)

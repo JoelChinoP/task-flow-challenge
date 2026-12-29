@@ -44,6 +44,8 @@ export function task(id: string, title: string, overrides: Partial<Task> = {}): 
   return {
     id,
     title,
+    description: null,
+    dueDate: null,
     status: 'PENDING',
     version: 1,
     createdAt,

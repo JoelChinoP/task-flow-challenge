@@ -13,7 +13,10 @@ const decode = (payload: Uint8Array) =>
 
 const NOW = new Date('2026-12-29T10:00:00.250Z');
 
-const task = Task.restore({ id: 'task', ...Task.create('owner', 'Demo', NOW) });
+const task = Task.restore({
+  id: 'task',
+  ...Task.create('owner', { title: 'Demo', description: null, dueDate: null }, NOW),
+});
 
 describe('toOutboxRow', () => {
   it('encodes a pending task without completed_at', () => {
@@ -33,8 +36,8 @@ describe('toOutboxRow', () => {
   });
 
   it('includes completed_at when the task is completed', () => {
-    const { event } = task.changeStatus('COMPLETED', NOW)!;
-    const row = toOutboxRow('event', event);
+    const { event } = task.change({ status: 'COMPLETED' }, NOW)!;
+    const row = toOutboxRow('event', event!);
 
     expect(row.routingKey).toBe('task.completed');
     expect(decode(row.payload)).toMatchObject({

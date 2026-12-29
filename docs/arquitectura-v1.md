@@ -25,7 +25,7 @@ Vista local. Las flechas continuas indican solicitudes o accesos a datos; las di
 
 NestJS expone REST con JSON y documenta el contrato con OpenAPI. La API valida los datos de entrada, verifica el JWT y obtiene del token la identidad del usuario. Cada consulta y modificación comprueba la propiedad del recurso. Las contraseñas se almacenan con Argon2id.
 
-La API permite crear, listar, cambiar el estado y eliminar tareas. También solicita reportes al worker con un plazo máximo de respuesta. Si analítica está caída, la API devuelve un error de disponibilidad para el reporte y mantiene operativo el CRUD.
+La API permite crear, listar, editar, cambiar el estado y eliminar tareas. Cada tarea tiene título y, si se quiere, descripción y día de vencimiento; editarlos no emite evento, porque no afectan a las métricas. También solicita reportes al worker con un plazo máximo de respuesta. Si analítica está caída, la API devuelve un error de disponibilidad para el reporte y mantiene operativo el CRUD.
 
 ### B. Worker de analítica
 

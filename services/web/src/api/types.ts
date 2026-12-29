@@ -12,9 +12,17 @@ export interface SessionResponse {
   user: { id: string; email: string };
 }
 
-export interface Task {
-  id: string;
+export interface TaskDetails {
   title: string;
+  description: string | null;
+  /** Calendar day, YYYY-MM-DD. */
+  dueDate: string | null;
+}
+
+export type TaskChanges = Partial<TaskDetails & { status: TaskStatus }>;
+
+export interface Task extends TaskDetails {
+  id: string;
   status: TaskStatus;
   version: number;
   createdAt: string;

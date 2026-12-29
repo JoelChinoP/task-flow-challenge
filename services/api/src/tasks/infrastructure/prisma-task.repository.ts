@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
-import type { Prisma } from '../../generated/prisma/client.js';
+import type { Prisma, Task as TaskRow } from '../../generated/prisma/client.js';
 import { TaskRepository } from '../application/task.repository.js';
 import {
   type NewTask,
@@ -24,12 +24,14 @@ export class PrismaTaskRepository extends TaskRepository {
       where: { ownerId, status, deletedAt: null },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
-    return rows.map((row) => Task.restore(row));
+    return rows.map(toTask);
   }
 
   insert(newTask: NewTask): Promise<Task> {
     return this.prisma.$transaction(async (tx) => {
-      const task = Task.restore(await tx.task.create({ data: newTask }));
+      const task = toTask(
+        await tx.task.create({ data: { ...newTask, dueDate: toDate(newTask.dueDate) } }),
+      );
       await storeEvent(tx, task.createdEvent());
       return task;
     });
@@ -46,12 +48,12 @@ export class PrismaTaskRepository extends TaskRepository {
       const change = transition(current);
       if (!change) return current;
 
-      const { title, status, version, updatedAt, completedAt, deletedAt } = change.task.props;
+      const { id: _id, ownerId: _ownerId, createdAt: _createdAt, ...data } = change.task.props;
       await tx.task.update({
         where: { id, ownerId },
-        data: { title, status, version, updatedAt, completedAt, deletedAt },
+        data: { ...data, dueDate: toDate(data.dueDate) },
       });
-      await storeEvent(tx, change.event);
+      if (change.event) await storeEvent(tx, change.event);
       return change.task;
     });
   }
@@ -69,7 +71,16 @@ async function lockTask(
   await tx.$queryRaw`
     SELECT 1 FROM tasks WHERE id = ${id}::uuid AND owner_id = ${ownerId}::uuid FOR UPDATE`;
   const row = await tx.task.findUnique({ where: { id, ownerId, deletedAt: null } });
-  return row && Task.restore(row);
+  return row && toTask(row);
+}
+
+/** Prisma represents a DATE as midnight UTC. */
+function toTask(row: TaskRow): Task {
+  return Task.restore({ ...row, dueDate: row.dueDate?.toISOString().slice(0, 10) ?? null });
+}
+
+function toDate(day: string | null): Date | null {
+  return day === null ? null : new Date(day);
 }
 
 /** The id is requested first because it is also part of the encoded payload. */

@@ -12,8 +12,8 @@ Base `/api/v1`, JSON en camelCase, fechas ISO 8601 en UTC, identificadores UUID 
 | `POST /auth/register` | `{email, password}` | `201` Session | `400`, `409 EMAIL_TAKEN` |
 | `POST /auth/login` | `{email, password}` | `200` Session | `400`, `401 INVALID_CREDENTIALS` |
 | `GET /tasks?status=` | — | `200 {"items": Task[]}` | `400` |
-| `POST /tasks` | `{title}` | `201` Task | `400` |
-| `PATCH /tasks/:id` | `{status}` | `200` Task | `400`, `404 TASK_NOT_FOUND` |
+| `POST /tasks` | `{title, description?, dueDate?}` | `201` Task | `400` |
+| `PATCH /tasks/:id` | Al menos uno: `{title, description, dueDate, status}` | `200` Task | `400`, `404 TASK_NOT_FOUND` |
 | `DELETE /tasks/:id` | — | `204` | `400`, `404 TASK_NOT_FOUND` |
 | `GET /reports/summary` | — | `200` Report | `503 REPORT_UNAVAILABLE` |
 
@@ -21,6 +21,8 @@ Salvo `health` y `auth`, todas exigen `Authorization: Bearer <accessToken>` y re
 
 - `email`: válido, hasta 254 caracteres; se guarda sin espacios y en minúsculas. `password`: de 8 a 128 caracteres.
 - `title`: de 1 a 200 caracteres después de recortar espacios. `status`: `PENDING` o `COMPLETED`.
+- `description`: hasta 2000 caracteres. `dueDate`: día `AAAA-MM-DD`, sin hora ni zona; puede ser pasado. `null` los deja sin valor, igual que una descripción vacía.
+- En `PATCH`, lo que no se envía no cambia. Editar sube la versión, pero solo un cambio de estado emite evento: los consumidores pueden ver saltos de versión.
 - Las propiedades desconocidas se rechazan con `400`.
 - Una tarea ajena responde igual que una inexistente: `404 TASK_NOT_FOUND`.
 - Pedir el estado que la tarea ya tiene devuelve `200` sin subir la versión ni emitir evento.
@@ -33,7 +35,8 @@ Salvo `health` y `auth`, todas exigen `Authorization: Bearer <accessToken>` y re
  "user":{"id":"0d7f0f0e-8f0c-4c39-9b1a-2f5a5e6f7a01","email":"ana@example.com"}}
 
 // Task
-{"id":"5b0c2f8e-5a59-4a51-a3a5-0c9d3c1b2e11","title":"Preparar demo","status":"COMPLETED","version":2,
+{"id":"5b0c2f8e-5a59-4a51-a3a5-0c9d3c1b2e11","title":"Preparar demo","description":"Llevar el cable HDMI","dueDate":"2027-01-31",
+ "status":"COMPLETED","version":2,
  "createdAt":"2026-12-29T10:00:00.000Z","updatedAt":"2026-12-29T10:10:00.000Z","completedAt":"2026-12-29T10:10:00.000Z"}
 
 // Report (una pendiente; completadas en 10 y 20 minutos)
