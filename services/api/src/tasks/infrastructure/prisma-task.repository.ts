@@ -2,7 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { TaskRepository } from '../application/task.repository.js';
-import { Task, type TaskChange, type TaskStatus } from '../domain/task.js';
+import {
+  type NewTask,
+  Task,
+  type TaskChange,
+  type TaskEvent,
+  type TaskStatus,
+} from '../domain/task.js';
 import { toOutboxRow } from './task-event.mapper.js';
 
 @Injectable()
@@ -21,11 +27,12 @@ export class PrismaTaskRepository extends TaskRepository {
     return rows.map((row) => Task.restore(row));
   }
 
-  async insert({ task, event }: TaskChange): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.task.create({ data: task.props }),
-      this.prisma.outboxEvent.create({ data: toOutboxRow(event) }),
-    ]);
+  insert(newTask: NewTask): Promise<Task> {
+    return this.prisma.$transaction(async (tx) => {
+      const task = Task.restore(await tx.task.create({ data: newTask }));
+      await storeEvent(tx, task.createdEvent());
+      return task;
+    });
   }
 
   update(
@@ -44,7 +51,7 @@ export class PrismaTaskRepository extends TaskRepository {
         where: { id, ownerId },
         data: { title, status, version, updatedAt, completedAt, deletedAt },
       });
-      await tx.outboxEvent.create({ data: toOutboxRow(change.event) });
+      await storeEvent(tx, change.event);
       return change.task;
     });
   }
@@ -63,4 +70,10 @@ async function lockTask(
     SELECT 1 FROM tasks WHERE id = ${id}::uuid AND owner_id = ${ownerId}::uuid FOR UPDATE`;
   const row = await tx.task.findUnique({ where: { id, ownerId, deletedAt: null } });
   return row && Task.restore(row);
+}
+
+/** The id is requested first because it is also part of the encoded payload. */
+async function storeEvent(tx: Prisma.TransactionClient, event: TaskEvent): Promise<void> {
+  const [row] = await tx.$queryRaw<[{ id: string }]>`SELECT uuidv7() AS id`;
+  await tx.outboxEvent.create({ data: toOutboxRow(row.id, event) });
 }

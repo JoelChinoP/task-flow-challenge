@@ -16,7 +16,7 @@ enum TaskStatus {
 }
 
 model User {
-  id           String   @id @db.Uuid
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   email        String   @unique @db.VarChar(254)
   passwordHash String   @map("password_hash")
   createdAt    DateTime @map("created_at") @db.Timestamptz(3)
@@ -27,7 +27,7 @@ model User {
 }
 
 model Task {
-  id          String     @id @db.Uuid
+  id          String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
   ownerId     String     @map("owner_id") @db.Uuid
   title       String     @db.VarChar(200)
   status      TaskStatus
@@ -45,6 +45,7 @@ model Task {
 
 /// Events to publish. `sequence` keeps the insertion order. The migration adds a
 /// partial index over the pending rows, which this schema cannot express.
+/// `id` has no default because it also travels inside `payload`: see storeEvent.
 model OutboxEvent {
   sequence    BigInt    @id @default(autoincrement())
   id          String    @unique @db.Uuid

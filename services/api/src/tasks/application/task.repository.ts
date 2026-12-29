@@ -1,4 +1,4 @@
-import type { Task, TaskChange, TaskStatus } from '../domain/task.js';
+import type { NewTask, Task, TaskChange, TaskStatus } from '../domain/task.js';
 
 /**
  * Every write stores the task and its event atomically: both or neither.
@@ -9,7 +9,7 @@ export abstract class TaskRepository {
   /** Most recent first. */
   abstract list(ownerId: string, status?: TaskStatus): Promise<Task[]>;
 
-  abstract insert(change: TaskChange): Promise<void>;
+  abstract insert(task: NewTask): Promise<Task>;
 
   /**
    * Runs `transition` on the current task while no one else can change it, and

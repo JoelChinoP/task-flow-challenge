@@ -13,16 +13,17 @@ const decode = (payload: Uint8Array) =>
 
 const NOW = new Date('2026-12-29T10:00:00.250Z');
 
+const task = Task.restore({ id: 'task', ...Task.create('owner', 'Demo', NOW) });
+
 describe('toOutboxRow', () => {
   it('encodes a pending task without completed_at', () => {
-    const { task, event } = Task.create('owner', 'Demo', NOW);
-    const row = toOutboxRow(event);
+    const row = toOutboxRow('event', task.createdEvent());
 
-    expect(row).toMatchObject({ id: event.id, routingKey: 'task.created' });
+    expect(row).toMatchObject({ id: 'event', routingKey: 'task.created' });
     expect(decode(row.payload)).toEqual({
-      eventId: event.id,
+      eventId: 'event',
       type: 'TASK_EVENT_TYPE_CREATED',
-      taskId: task.props.id,
+      taskId: 'task',
       ownerId: 'owner',
       taskVersion: 1,
       status: 'TASK_STATUS_PENDING',
@@ -32,8 +33,8 @@ describe('toOutboxRow', () => {
   });
 
   it('includes completed_at when the task is completed', () => {
-    const { event } = Task.create('owner', 'Demo', NOW).task.changeStatus('COMPLETED', NOW)!;
-    const row = toOutboxRow(event);
+    const { event } = task.changeStatus('COMPLETED', NOW)!;
+    const row = toOutboxRow('event', event);
 
     expect(row.routingKey).toBe('task.completed');
     expect(decode(row.payload)).toMatchObject({

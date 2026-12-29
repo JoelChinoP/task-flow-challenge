@@ -8,6 +8,9 @@ export interface User {
   createdAt: Date;
 }
 
+/** The database assigns the id. */
+export type NewUser = Omit<User, 'id'>;
+
 export class EmailTakenError extends AppError {
   readonly code = 'EMAIL_TAKEN';
 

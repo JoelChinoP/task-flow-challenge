@@ -1,19 +1,28 @@
+import { randomUUID } from 'node:crypto';
 import {
   type AccessToken,
   PasswordHasher,
   TokenService,
   UserRepository,
 } from '../src/auth/application/ports.js';
-import { EmailTakenError, type User } from '../src/auth/domain/user.js';
+import { EmailTakenError, type NewUser, type User } from '../src/auth/domain/user.js';
 import { TaskRepository } from '../src/tasks/application/task.repository.js';
-import type { Task, TaskChange, TaskEvent, TaskStatus } from '../src/tasks/domain/task.js';
+import {
+  type NewTask,
+  Task,
+  type TaskChange,
+  type TaskEvent,
+  type TaskStatus,
+} from '../src/tasks/domain/task.js';
 
 export class InMemoryUserRepository extends UserRepository {
   readonly users: User[] = [];
 
-  async insert(user: User): Promise<void> {
-    if (await this.findByEmail(user.email)) throw new EmailTakenError();
+  async insert(newUser: NewUser): Promise<User> {
+    if (await this.findByEmail(newUser.email)) throw new EmailTakenError();
+    const user = { id: randomUUID(), ...newUser };
     this.users.push(user);
+    return user;
   }
   async findByEmail(email: string): Promise<User | null> {
     return this.users.find((user) => user.email === email) ?? null;
@@ -56,9 +65,11 @@ export class InMemoryTaskRepository extends TaskRepository {
       )
       .toReversed();
   }
-  async insert({ task, event }: TaskChange): Promise<void> {
+  async insert(newTask: NewTask): Promise<Task> {
+    const task = Task.restore({ id: randomUUID(), ...newTask });
     this.tasks.push(task);
-    this.events.push(event);
+    this.events.push(task.createdEvent());
+    return task;
   }
   async update(
     id: string,

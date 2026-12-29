@@ -144,6 +144,6 @@ RDS conserva copias automáticas durante 7 días. Objetivos iniciales, pendiente
 
 ## Antes de un despliegue real
 
-- Confirmar en la región elegida qué versiones de PostgreSQL y RabbitMQ ofrecen RDS y Amazon MQ. Las de Compose no están garantizadas.
+- Confirmar en la región elegida qué versiones de PostgreSQL y RabbitMQ ofrecen RDS y Amazon MQ. Las de Compose no están garantizadas. PostgreSQL debe ser 18 o posterior, porque la API usa `uuidv7()`.
 - Estimar el coste con AWS Pricing Calculator. Lo fijo es Amazon MQ, RDS Multi-AZ y los *endpoints* de VPC; para un entorno de pruebas bastan un broker de un nodo y RDS en una zona.
 - Escribir en Terraform lo descrito aquí, con estado remoto en S3 cifrado y con bloqueo.

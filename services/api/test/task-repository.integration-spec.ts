@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { AppConfig } from '../src/config/app-config.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { Task } from '../src/tasks/domain/task.js';
@@ -8,17 +7,18 @@ const databaseUrl = process.env['TEST_DATABASE_URL'];
 
 /** Needs a migrated database: DATABASE_URL=$TEST_DATABASE_URL prisma migrate deploy */
 (databaseUrl ? describe : describe.skip)('PrismaTaskRepository', () => {
-  const ownerId = randomUUID();
   const now = new Date();
   let prisma: PrismaService;
   let repository: PrismaTaskRepository;
+  let ownerId: string;
 
   beforeAll(async () => {
     prisma = new PrismaService({ databaseUrl } as AppConfig);
     repository = new PrismaTaskRepository(prisma);
-    await prisma.user.create({
-      data: { id: ownerId, email: `${ownerId}@test.local`, passwordHash: '-', createdAt: now },
+    const owner = await prisma.user.create({
+      data: { email: `${now.getTime()}@test.local`, passwordHash: '-', createdAt: now },
     });
+    ownerId = owner.id;
   });
 
   afterAll(async () => {
@@ -27,31 +27,28 @@ const databaseUrl = process.env['TEST_DATABASE_URL'];
   });
 
   it('rolls back the task change when its event cannot be stored', async () => {
-    const created = Task.create(ownerId, 'Atomic', now);
-    await repository.insert(created);
-    const { id } = created.task.props;
-    // Reusing the id of a stored event breaks the unique index of the outbox.
-    const duplicated = created.event.id;
+    const { id } = (await repository.insert(Task.create(ownerId, 'Atomic', now))).props;
 
-    const other = Task.create(ownerId, 'Never stored', now);
-    await expect(
-      repository.insert({ ...other, event: { ...other.event, id: duplicated } }),
-    ).rejects.toThrow();
-    await expect(
-      repository.update(id, ownerId, (task) => {
-        const change = task.changeStatus('COMPLETED', now)!;
-        return { ...change, event: { ...change.event, id: duplicated } };
-      }),
-    ).rejects.toThrow();
+    // NOT VALID skips the stored rows, so only new events are rejected.
+    await prisma.$executeRaw`
+      ALTER TABLE outbox_events ADD CONSTRAINT reject_new CHECK (false) NOT VALID`;
+    try {
+      await expect(repository.insert(Task.create(ownerId, 'Never stored', now))).rejects.toThrow(
+        'reject_new',
+      );
+      await expect(
+        repository.update(id, ownerId, (task) => task.changeStatus('COMPLETED', now)),
+      ).rejects.toThrow('reject_new');
+    } finally {
+      await prisma.$executeRaw`ALTER TABLE outbox_events DROP CONSTRAINT reject_new`;
+    }
 
     const tasks = await repository.list(ownerId);
     expect(tasks.map(({ props }) => props)).toMatchObject([{ id, status: 'PENDING', version: 1 }]);
   });
 
   it('hides a deleted task but keeps its row', async () => {
-    const { task, event } = Task.create(ownerId, 'Deleted', now);
-    await repository.insert({ task, event });
-    const { id } = task.props;
+    const { id } = (await repository.insert(Task.create(ownerId, 'Deleted', now))).props;
     await repository.update(id, ownerId, (current) => current.delete(now));
 
     const listed = await repository.list(ownerId);
@@ -66,24 +63,28 @@ const databaseUrl = process.env['TEST_DATABASE_URL'];
   });
 
   it('gives every concurrent change its own version and event', async () => {
-    const { task, event } = Task.create(ownerId, 'Contended', now);
-    await repository.insert({ task, event });
-    const { id } = task.props;
+    const { id } = (await repository.insert(Task.create(ownerId, 'Contended', now))).props;
+    const eventsBefore = await prisma.outboxEvent.count();
 
-    const eventIds: string[] = [];
     await Promise.all(
       Array.from({ length: 20 }, () =>
-        repository.update(id, ownerId, (current) => {
-          const next = current.props.status === 'PENDING' ? 'COMPLETED' : 'PENDING';
-          const change = current.changeStatus(next, now)!;
-          eventIds.push(change.event.id);
-          return change;
-        }),
+        repository.update(id, ownerId, (current) =>
+          current.changeStatus(current.props.status === 'PENDING' ? 'COMPLETED' : 'PENDING', now),
+        ),
       ),
     );
 
     const stored = await prisma.task.findUniqueOrThrow({ where: { id } });
     expect(stored.version).toBe(21);
-    await expect(prisma.outboxEvent.count({ where: { id: { in: eventIds } } })).resolves.toBe(20);
+    await expect(prisma.outboxEvent.count()).resolves.toBe(eventsBefore + 20);
+  });
+
+  it('gets every id from the database as a UUID v7', async () => {
+    await repository.insert(Task.create(ownerId, 'Identified', now));
+
+    const versions = await prisma.$queryRaw`
+      SELECT DISTINCT uuid_extract_version(id)::int AS version
+      FROM (SELECT id FROM users UNION ALL SELECT id FROM tasks UNION ALL SELECT id FROM outbox_events)`;
+    expect(versions).toEqual([{ version: 7 }]);
   });
 });

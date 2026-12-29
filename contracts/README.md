@@ -4,7 +4,7 @@ Congelados al cerrar F01. Un cambio incompatible abre una versión nueva; los n�
 
 ## REST
 
-Base `/api/v1`, JSON en camelCase, fechas ISO 8601 en UTC, identificadores UUID. OpenAPI en `/api/v1/docs`.
+Base `/api/v1`, JSON en camelCase, fechas ISO 8601 en UTC, identificadores UUID v7. OpenAPI en `/api/v1/docs`.
 
 | Método y ruta | Cuerpo | Éxito | Errores propios |
 |---|---|---|---|

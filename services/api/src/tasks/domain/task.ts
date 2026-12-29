@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { AppError } from '../../shared/app-error.js';
 
 export const TASK_STATUSES = ['PENDING', 'COMPLETED'] as const;
@@ -18,11 +17,13 @@ export interface TaskProps {
   deletedAt: Date | null;
 }
 
+/** The database assigns the id. */
+export type NewTask = Omit<TaskProps, 'id'>;
+
 export type TaskEventType = 'created' | 'completed' | 'reopened' | 'deleted';
 
 /** A fact about a task, with a snapshot of the task right after it happened. */
 export interface TaskEvent {
-  id: string;
   type: TaskEventType;
   occurredAt: Date;
   task: TaskProps;
@@ -37,9 +38,8 @@ export interface TaskChange {
 export class Task {
   private constructor(readonly props: Readonly<TaskProps>) {}
 
-  static create(ownerId: string, title: string, now: Date): TaskChange {
-    return new Task({
-      id: randomUUID(),
+  static create(ownerId: string, title: string, now: Date): NewTask {
+    return {
       ownerId,
       title: parseTitle(title),
       status: 'PENDING',
@@ -48,12 +48,17 @@ export class Task {
       updatedAt: now,
       completedAt: null,
       deletedAt: null,
-    }).withEvent('created', now);
+    };
   }
 
   /** Rebuilds a task that was already validated when it was created. */
   static restore(props: TaskProps): Task {
     return new Task(props);
+  }
+
+  /** The event of a task that has just been stored for the first time. */
+  createdEvent(): TaskEvent {
+    return this.withEvent('created', this.props.createdAt).event;
   }
 
   /** Returns null when the task already has that status: nothing happened. */
@@ -87,7 +92,7 @@ export class Task {
   }
 
   private withEvent(type: TaskEventType, occurredAt: Date): TaskChange {
-    return { task: this, event: { id: randomUUID(), type, occurredAt, task: this.props } };
+    return { task: this, event: { type, occurredAt, task: this.props } };
   }
 }
 

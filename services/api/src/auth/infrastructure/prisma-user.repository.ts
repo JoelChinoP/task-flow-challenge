@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { UserRepository } from '../application/ports.js';
-import { EmailTakenError, type User } from '../domain/user.js';
+import { EmailTakenError, type NewUser, type User } from '../domain/user.js';
 
 const UNIQUE_VIOLATION = 'P2002';
 
@@ -12,9 +12,9 @@ export class PrismaUserRepository extends UserRepository {
     super();
   }
 
-  async insert(user: User): Promise<void> {
+  async insert(user: NewUser): Promise<User> {
     try {
-      await this.prisma.user.create({ data: user });
+      return await this.prisma.user.create({ data: user });
     } catch (error) {
       // The unique index decides, so two simultaneous registrations cannot both win.
       const isTaken =

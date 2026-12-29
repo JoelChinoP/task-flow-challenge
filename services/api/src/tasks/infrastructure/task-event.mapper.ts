@@ -9,12 +9,10 @@ const TaskEventMessage = protobuf
   .lookupType('events.v1.TaskEvent');
 
 /** Encodes the event when it happens, so that publishing only has to send the bytes. */
-export function toOutboxRow({
-  id,
-  type,
-  occurredAt,
-  task,
-}: TaskEvent): Prisma.OutboxEventCreateInput {
+export function toOutboxRow(
+  id: string,
+  { type, occurredAt, task }: TaskEvent,
+): Prisma.OutboxEventCreateInput {
   const message = TaskEventMessage.fromObject({
     eventId: id,
     type: `TASK_EVENT_TYPE_${type.toUpperCase()}`,

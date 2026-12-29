@@ -1,8 +1,8 @@
-import type { User } from '../domain/user.js';
+import type { NewUser, User } from '../domain/user.js';
 
 export abstract class UserRepository {
   /** Throws EmailTakenError when another user has the same email. */
-  abstract insert(user: User): Promise<void>;
+  abstract insert(user: NewUser): Promise<User>;
   abstract findByEmail(email: string): Promise<User | null>;
   abstract findById(id: string): Promise<User | null>;
 }

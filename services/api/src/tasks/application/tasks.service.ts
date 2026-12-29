@@ -10,10 +10,8 @@ export class TasksService {
     return this.tasks.list(ownerId, status);
   }
 
-  async create(ownerId: string, title: string): Promise<Task> {
-    const change = Task.create(ownerId, title, new Date());
-    await this.tasks.insert(change);
-    return change.task;
+  create(ownerId: string, title: string): Promise<Task> {
+    return this.tasks.insert(Task.create(ownerId, title, new Date()));
   }
 
   async changeStatus(ownerId: string, id: string, status: TaskStatus): Promise<Task> {

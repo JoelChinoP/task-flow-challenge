@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InvalidCredentialsError, UnauthenticatedError, type User } from '../domain/user.js';
 import { type AccessToken, PasswordHasher, TokenService, UserRepository } from './ports.js';
@@ -22,13 +21,11 @@ export class AuthService {
   ) {}
 
   async register({ email, password }: Credentials): Promise<Session> {
-    const user: User = {
-      id: randomUUID(),
+    const user = await this.users.insert({
       email: normalizeEmail(email),
       passwordHash: await this.hasher.hash(password),
       createdAt: new Date(),
-    };
-    await this.users.insert(user);
+    });
     return { user, accessToken: await this.tokens.issue(user.id) };
   }
 

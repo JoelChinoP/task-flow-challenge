@@ -72,7 +72,7 @@ Así se aplican los principios SOLID: cada caso de uso tiene una responsabilidad
 
 ## Modelo de datos
 
-Dos bases PostgreSQL. Los identificadores son UUID; las fechas, `timestamptz`.
+Dos bases PostgreSQL. Las fechas son `timestamptz`. Los identificadores son UUID v7 generados por PostgreSQL con `uuidv7()`: como `DEFAULT` en `users` y `tasks`, y mediante una consulta en la misma transacción para los eventos, porque su id viaja también dentro del mensaje. Empiezan por la fecha, así que el índice crece en orden. La analítica reutiliza los que recibe.
 
 | Tabla | Fechas de auditoría | Índices, además de la clave primaria |
 |---|---|---|
