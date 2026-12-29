@@ -105,7 +105,7 @@ Las de integración requieren un PostgreSQL vacío en `TEST_DATABASE_URL`; sin e
 
 - Si PostgreSQL cae más de unos 35 segundos mientras llegan eventos, estos pasan a la cola de fallidos (`analytics.tasks.dlq`) y las métricas de esas tareas quedan atrasadas hasta reenviarlos a mano. Las tareas no se pierden.
 - La lista de tareas no tiene paginación.
-- El entorno local usa HTTP; en producción, TLS termina en CloudFront y el balanceador.
+- El entorno local usa HTTP, por eso solo escucha en `127.0.0.1`. En producción, TLS termina en CloudFront y el balanceador.
 - El JWT no se puede revocar antes de que caduque.
 
 ## Con una semana más
