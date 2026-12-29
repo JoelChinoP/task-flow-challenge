@@ -61,9 +61,9 @@ describe('Task', () => {
       'COMPLETED',
       LATER,
     )!;
-    expect(task.delete(LATER)).toMatchObject({
+    expect(task.delete(LATER).event).toMatchObject({
       type: 'deleted',
-      task: { status: 'COMPLETED', version: 3, completedAt: LATER },
+      task: { status: 'COMPLETED', version: 3, completedAt: LATER, deletedAt: LATER },
     });
   });
 });

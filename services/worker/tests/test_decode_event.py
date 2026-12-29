@@ -21,13 +21,14 @@ def test_decodes_a_completed_task():
     assert event.status is TaskStatus.COMPLETED
     assert event.created_at == CREATED_AT
     assert event.completed_at == CREATED_AT + timedelta(minutes=10)
-    assert not event.deleted
+    assert event.updated_at == CREATED_AT + timedelta(minutes=10)
+    assert event.deleted_at is None
 
 
 def test_deletion_keeps_the_last_status():
     event = decode_event(message(type=pb.TASK_EVENT_TYPE_DELETED).SerializeToString())
 
-    assert event.deleted
+    assert event.deleted_at == CREATED_AT + timedelta(minutes=10)
     assert event.status is TaskStatus.COMPLETED
 
 

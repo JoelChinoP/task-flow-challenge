@@ -50,7 +50,10 @@ export class InMemoryTaskRepository extends TaskRepository {
 
   async list(ownerId: string, status?: TaskStatus): Promise<Task[]> {
     return this.tasks
-      .filter(({ props }) => props.ownerId === ownerId && (!status || props.status === status))
+      .filter(
+        ({ props }) =>
+          props.ownerId === ownerId && !props.deletedAt && (!status || props.status === status),
+      )
       .toReversed();
   }
   async insert({ task, event }: TaskChange): Promise<void> {
@@ -71,17 +74,10 @@ export class InMemoryTaskRepository extends TaskRepository {
     this.events.push(change.event);
     return change.task;
   }
-  async delete(
-    id: string,
-    ownerId: string,
-    transition: (task: Task) => TaskEvent,
-  ): Promise<boolean> {
-    const [task] = this.tasks.splice(this.indexOf(id, ownerId) >>> 0, 1);
-    if (task) this.events.push(transition(task));
-    return task !== undefined;
-  }
 
   private indexOf(id: string, ownerId: string): number {
-    return this.tasks.findIndex(({ props }) => props.id === id && props.ownerId === ownerId);
+    return this.tasks.findIndex(
+      ({ props }) => props.id === id && props.ownerId === ownerId && !props.deletedAt,
+    );
   }
 }

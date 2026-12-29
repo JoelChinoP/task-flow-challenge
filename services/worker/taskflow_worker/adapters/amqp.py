@@ -47,7 +47,7 @@ def decode_event(body: bytes) -> TaskEvent:
         raise InvalidEvent("unknown type")
     if message.status not in _STATUSES_BY_TYPE[message.type]:
         raise InvalidEvent("status does not match the type")
-    _timestamp(message, "occurred_at")
+    occurred_at = _timestamp(message, "occurred_at")
     return TaskEvent(
         event_id=_uuid(message, "event_id"),
         task_id=_uuid(message, "task_id"),
@@ -55,10 +55,11 @@ def decode_event(body: bytes) -> TaskEvent:
         version=message.task_version,
         status=_STATUSES[message.status],
         created_at=_timestamp(message, "created_at"),
+        updated_at=occurred_at,
         completed_at=(
             _timestamp(message, "completed_at") if message.HasField("completed_at") else None
         ),
-        deleted=message.type == pb.TASK_EVENT_TYPE_DELETED,
+        deleted_at=occurred_at if message.type == pb.TASK_EVENT_TYPE_DELETED else None,
     )
 
 

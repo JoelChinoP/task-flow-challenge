@@ -70,6 +70,20 @@ Monorepo con `services/api`, `services/worker`, `services/web`, `contracts`, `in
 
 Así se aplican los principios SOLID: cada caso de uso tiene una responsabilidad, los contratos son específicos, los adaptadores son sustituibles y las dependencias apuntan hacia el dominio. Añadir un consumidor amplía el sistema sin introducir lógica de analítica en la API.
 
+## Modelo de datos
+
+Dos bases PostgreSQL. Los identificadores son UUID; las fechas, `timestamptz`.
+
+| Tabla | Fechas de auditoría | Índices, además de la clave primaria |
+|---|---|---|
+| `tasks.users` | `created_at`, `updated_at` | `email` único |
+| `tasks.tasks` | `created_at`, `updated_at`, `deleted_at` | `(owner_id, created_at DESC, id DESC)`: lista del usuario ya ordenada |
+| `tasks.outbox_events` | `created_at`, `published_at` | `id` único; parcial sobre `sequence` con los pendientes de publicar |
+| `analytics.task_projection` | `created_at`, `updated_at`, `deleted_at` | `owner_id`: reporte por usuario |
+| `analytics.processed_events` | `processed_at` | — |
+
+`deleted_at` existe solo donde se puede eliminar: las tareas. No hay baja de usuarios. Los eventos no se editan, por lo que tampoco llevan `updated_at`; `published_at` y `processed_at` registran su único cambio.
+
 ## Versiones de referencia
 
 Selección de versiones estables publicada a la fecha de la v1. Son objetivos para la implementación. La compatibilidad completa se comprobará al generar los archivos de bloqueo y construir las imágenes.

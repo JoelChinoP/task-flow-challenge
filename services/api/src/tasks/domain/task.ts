@@ -15,6 +15,7 @@ export interface TaskProps {
   createdAt: Date;
   updatedAt: Date;
   completedAt: Date | null;
+  deletedAt: Date | null;
 }
 
 export type TaskEventType = 'created' | 'completed' | 'reopened' | 'deleted';
@@ -46,6 +47,7 @@ export class Task {
       createdAt: now,
       updatedAt: now,
       completedAt: null,
+      deletedAt: null,
     }).withEvent('created', now);
   }
 
@@ -69,13 +71,14 @@ export class Task {
   }
 
   /** Deletion also takes a version, so that consumers can order it. */
-  delete(now: Date): TaskEvent {
+  delete(now: Date): TaskChange {
     const at = this.notBeforeLastChange(now);
     return new Task({
       ...this.props,
       version: this.props.version + 1,
       updatedAt: at,
-    }).withEvent('deleted', at).event;
+      deletedAt: at,
+    }).withEvent('deleted', at);
   }
 
   /** The system clock can go back; a task completed before its creation would be invalid. */

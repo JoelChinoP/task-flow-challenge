@@ -25,8 +25,9 @@ class TaskEvent:
     version: int
     status: TaskStatus
     created_at: datetime
+    updated_at: datetime
     completed_at: datetime | None
-    deleted: bool
+    deleted_at: datetime | None
 
     def __post_init__(self) -> None:
         if self.version < 1:

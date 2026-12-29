@@ -17,6 +17,7 @@ def task_event(
     completed_after: timedelta | None = None,
     deleted: bool = False,
 ) -> TaskEvent:
+    updated_at = CREATED_AT + (completed_after or timedelta())
     return TaskEvent(
         event_id=event_id or uuid4(),
         task_id=task_id or uuid4(),
@@ -24,8 +25,9 @@ def task_event(
         version=version,
         status=TaskStatus.PENDING if completed_after is None else TaskStatus.COMPLETED,
         created_at=CREATED_AT,
+        updated_at=updated_at,
         completed_at=None if completed_after is None else CREATED_AT + completed_after,
-        deleted=deleted,
+        deleted_at=updated_at if deleted else None,
     )
 
 

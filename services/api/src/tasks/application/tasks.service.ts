@@ -25,7 +25,7 @@ export class TasksService {
   }
 
   async delete(ownerId: string, id: string): Promise<void> {
-    const deleted = await this.tasks.delete(id, ownerId, (current) => current.delete(new Date()));
+    const deleted = await this.tasks.update(id, ownerId, (current) => current.delete(new Date()));
     if (!deleted) throw new TaskNotFoundError();
   }
 }

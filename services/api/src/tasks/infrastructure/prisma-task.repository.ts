@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { TaskRepository } from '../application/task.repository.js';
-import { Task, type TaskChange, type TaskEvent, type TaskStatus } from '../domain/task.js';
+import { Task, type TaskChange, type TaskStatus } from '../domain/task.js';
 import { toOutboxRow } from './task-event.mapper.js';
 
 @Injectable()
@@ -15,7 +15,7 @@ export class PrismaTaskRepository extends TaskRepository {
   // when users keep more than a few hundred.
   async list(ownerId: string, status?: TaskStatus): Promise<Task[]> {
     const rows = await this.prisma.task.findMany({
-      where: { ownerId, status },
+      where: { ownerId, status, deletedAt: null },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
     return rows.map((row) => Task.restore(row));
@@ -39,23 +39,13 @@ export class PrismaTaskRepository extends TaskRepository {
       const change = transition(current);
       if (!change) return current;
 
-      const { title, status, version, updatedAt, completedAt } = change.task.props;
+      const { title, status, version, updatedAt, completedAt, deletedAt } = change.task.props;
       await tx.task.update({
         where: { id, ownerId },
-        data: { title, status, version, updatedAt, completedAt },
+        data: { title, status, version, updatedAt, completedAt, deletedAt },
       });
       await tx.outboxEvent.create({ data: toOutboxRow(change.event) });
       return change.task;
-    });
-  }
-
-  delete(id: string, ownerId: string, transition: (task: Task) => TaskEvent): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      const current = await lockTask(tx, id, ownerId);
-      if (!current) return false;
-      await tx.task.delete({ where: { id, ownerId } });
-      await tx.outboxEvent.create({ data: toOutboxRow(transition(current)) });
-      return true;
     });
   }
 }
@@ -71,6 +61,6 @@ async function lockTask(
 ): Promise<Task | null> {
   await tx.$queryRaw`
     SELECT 1 FROM tasks WHERE id = ${id}::uuid AND owner_id = ${ownerId}::uuid FOR UPDATE`;
-  const row = await tx.task.findUnique({ where: { id, ownerId } });
+  const row = await tx.task.findUnique({ where: { id, ownerId, deletedAt: null } });
   return row && Task.restore(row);
 }

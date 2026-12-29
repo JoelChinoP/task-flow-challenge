@@ -1,8 +1,9 @@
-import type { Task, TaskChange, TaskEvent, TaskStatus } from '../domain/task.js';
+import type { Task, TaskChange, TaskStatus } from '../domain/task.js';
 
 /**
  * Every write stores the task and its event atomically: both or neither.
- * Every lookup is scoped to the owner; a foreign task looks like a missing one.
+ * Every lookup is scoped to the owner and skips deleted tasks: a foreign or deleted
+ * task looks like a missing one.
  */
 export abstract class TaskRepository {
   /** Most recent first. */
@@ -19,11 +20,4 @@ export abstract class TaskRepository {
     ownerId: string,
     transition: (task: Task) => TaskChange | null,
   ): Promise<Task | null>;
-
-  /** Like `update`, but removes the task. Returns false if it was not found. */
-  abstract delete(
-    id: string,
-    ownerId: string,
-    transition: (task: Task) => TaskEvent,
-  ): Promise<boolean>;
 }

@@ -3,7 +3,6 @@
 from uuid import UUID
 
 from sqlalchemy import (
-    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -40,9 +39,10 @@ task_projection = Table(
     Column("version", Integer, nullable=False),
     Column("status", String(16), nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
     Column("completed_at", DateTime(timezone=True)),
     # Deleted tasks stay as tombstones so a late event cannot restore them.
-    Column("deleted", Boolean, nullable=False),
+    Column("deleted_at", DateTime(timezone=True)),
     CheckConstraint("status IN ('PENDING', 'COMPLETED')", name="ck_task_projection_status"),
     CheckConstraint(
         "(status = 'COMPLETED') = (completed_at IS NOT NULL)",
@@ -78,8 +78,9 @@ class PostgresTaskProjection:
             version=event.version,
             status=event.status.value,
             created_at=event.created_at,
+            updated_at=event.updated_at,
             completed_at=event.completed_at,
-            deleted=event.deleted,
+            deleted_at=event.deleted_at,
         )
         # The version check runs under the row lock, so concurrent events cannot overwrite
         # a newer state. Owner and creation date never change.
@@ -87,7 +88,7 @@ class PostgresTaskProjection:
             index_elements=[task_projection.c.task_id],
             set_={
                 name: upsert.excluded[name]
-                for name in ("version", "status", "completed_at", "deleted")
+                for name in ("version", "status", "updated_at", "completed_at", "deleted_at")
             },
             where=task_projection.c.version < upsert.excluded.version,
         ).returning(task_projection.c.task_id)
@@ -105,7 +106,7 @@ class PostgresTaskProjection:
             func.count().filter(task.status == TaskStatus.COMPLETED.value),
             # Pending tasks have no completed_at, and avg() skips nulls.
             cast(func.avg(resolution), Float),
-        ).where(task.owner_id == owner_id, task.deleted.is_(False))
+        ).where(task.owner_id == owner_id, task.deleted_at.is_(None))
 
         async with self._engine.connect() as connection:
             pending, completed, average = (await connection.execute(query)).one()

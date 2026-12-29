@@ -24,6 +24,7 @@ Salvo `health` y `auth`, todas exigen `Authorization: Bearer <accessToken>` y re
 - Las propiedades desconocidas se rechazan con `400`.
 - Una tarea ajena responde igual que una inexistente: `404 TASK_NOT_FOUND`.
 - Pedir el estado que la tarea ya tiene devuelve `200` sin subir la versión ni emitir evento.
+- `DELETE` es un borrado lógico: la fila conserva `deleted_at`, pero la API la trata como inexistente.
 - La lista llega de la más reciente a la más antigua.
 
 ```json

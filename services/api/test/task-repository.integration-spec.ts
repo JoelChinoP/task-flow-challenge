@@ -43,12 +43,26 @@ const databaseUrl = process.env['TEST_DATABASE_URL'];
         return { ...change, event: { ...change.event, id: duplicated } };
       }),
     ).rejects.toThrow();
-    await expect(
-      repository.delete(id, ownerId, (task) => ({ ...task.delete(now), id: duplicated })),
-    ).rejects.toThrow();
 
     const tasks = await repository.list(ownerId);
     expect(tasks.map(({ props }) => props)).toMatchObject([{ id, status: 'PENDING', version: 1 }]);
+  });
+
+  it('hides a deleted task but keeps its row', async () => {
+    const { task, event } = Task.create(ownerId, 'Deleted', now);
+    await repository.insert({ task, event });
+    const { id } = task.props;
+    await repository.update(id, ownerId, (current) => current.delete(now));
+
+    const listed = await repository.list(ownerId);
+    expect(listed.map(({ props }) => props.id)).not.toContain(id);
+    await expect(repository.update(id, ownerId, (current) => current.delete(now))).resolves.toBe(
+      null,
+    );
+    await expect(prisma.task.findUniqueOrThrow({ where: { id } })).resolves.toMatchObject({
+      version: 2,
+      deletedAt: now,
+    });
   });
 
   it('gives every concurrent change its own version and event', async () => {
