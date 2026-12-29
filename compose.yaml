@@ -1,0 +1,139 @@
+name: taskflow
+
+x-hardened: &hardened
+  init: true
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  # One-shot: writes local credentials to per-service volumes, then exits.
+  setup:
+    image: rabbitmq:4.4.2-alpine # already needed, and it ships openssl
+    entrypoint: ["sh", "/setup/init-secrets.sh"]
+    user: root
+    network_mode: none
+    volumes:
+      - ./infrastructure/setup/init-secrets.sh:/setup/init-secrets.sh:ro
+      - ./infrastructure/rabbitmq/definitions.template.json:/setup/definitions.template.json:ro
+      - postgres-secrets:/secrets/postgres
+      - rabbitmq-secrets:/secrets/rabbitmq
+      - api-secrets:/secrets/api
+      - worker-secrets:/secrets/worker
+
+  postgres:
+    image: postgres:19.0-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/taskflow/admin_password
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - postgres-secrets:/run/taskflow:ro
+      - ./infrastructure/postgres/10-create-databases.sh:/docker-entrypoint-initdb.d/10-create-databases.sh:ro
+    networks: [backend]
+    healthcheck:
+      # TCP on purpose: the init phase only listens on the socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  rabbitmq:
+    image: rabbitmq:4.4.2-alpine
+    hostname: rabbitmq # the data directory is named after the node
+    restart: unless-stopped
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      - rabbitmq-secrets:/run/taskflow:ro
+      - ./infrastructure/rabbitmq/30-taskflow.conf:/etc/rabbitmq/conf.d/30-taskflow.conf:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+      start_interval: 3s
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  worker:
+    <<: *hardened
+    build: { context: ., dockerfile: services/worker/Dockerfile }
+    environment:
+      DATABASE_URL_FILE: /run/taskflow/database_url
+      AMQP_URL_FILE: /run/taskflow/amqp_url
+      GRPC_PORT: "50051"
+    volumes:
+      - worker-secrets:/run/taskflow:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "python", "-m", "taskflow_worker.healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+      start_interval: 2s
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *hardened
+    build: { context: ., dockerfile: services/api/Dockerfile }
+    environment:
+      DATABASE_URL_FILE: /run/taskflow/database_url
+      AMQP_URL_FILE: /run/taskflow/amqp_url
+      JWT_SECRET_FILE: /run/taskflow/jwt_secret
+      ANALYTICS_GRPC_URL: worker:50051
+      PORT: "3000"
+    volumes:
+      - api-secrets:/run/taskflow:ro
+    networks: [edge, backend]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+      start_interval: 2s
+    # RabbitMQ and the worker are not required: tasks keep working without them.
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  web:
+    <<: *hardened
+    build: { context: ., dockerfile: services/web/Dockerfile }
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+      start_interval: 1s
+    depends_on:
+      api: { condition: service_healthy }
+
+networks:
+  edge:
+  backend:
+    internal: true
+
+volumes:
+  postgres-data:
+  postgres-secrets:
+  rabbitmq-data:
+  rabbitmq-secrets:
+  api-secrets:
+  worker-secrets:

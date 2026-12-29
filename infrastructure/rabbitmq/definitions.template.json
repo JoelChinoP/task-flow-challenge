@@ -1,0 +1,90 @@
+{
+  "vhosts": [{ "name": "taskflow" }],
+  "users": [
+    {
+      "name": "taskflow_api",
+      "password_hash": "@API_HASH@",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": []
+    },
+    {
+      "name": "taskflow_worker",
+      "password_hash": "@WORKER_HASH@",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": []
+    }
+  ],
+  "permissions": [
+    {
+      "user": "taskflow_api",
+      "vhost": "taskflow",
+      "configure": "^$",
+      "write": "^taskflow\\.events$",
+      "read": "^$"
+    },
+    {
+      "user": "taskflow_worker",
+      "vhost": "taskflow",
+      "configure": "^$",
+      "write": "^$",
+      "read": "^analytics\\.tasks$"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "taskflow.events",
+      "vhost": "taskflow",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "taskflow.dlx",
+      "vhost": "taskflow",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "analytics.tasks",
+      "vhost": "taskflow",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-exchange": "taskflow.dlx"
+      }
+    },
+    {
+      "name": "analytics.tasks.dlq",
+      "vhost": "taskflow",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": { "x-queue-type": "quorum" }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "taskflow.events",
+      "vhost": "taskflow",
+      "destination": "analytics.tasks",
+      "destination_type": "queue",
+      "routing_key": "task.*",
+      "arguments": {}
+    },
+    {
+      "source": "taskflow.dlx",
+      "vhost": "taskflow",
+      "destination": "analytics.tasks.dlq",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    }
+  ]
+}
