@@ -24,11 +24,12 @@ CLOSE_TIMEOUT = 2
 RECONNECT_DELAY_MIN = 1
 RECONNECT_DELAY_MAX = 15
 
-_KNOWN_TYPES = {
-    pb.TASK_EVENT_TYPE_CREATED,
-    pb.TASK_EVENT_TYPE_COMPLETED,
-    pb.TASK_EVENT_TYPE_REOPENED,
-    pb.TASK_EVENT_TYPE_DELETED,
+# Status that each type of event leaves the task in. A deletion keeps the last one.
+_STATUSES_BY_TYPE = {
+    pb.TASK_EVENT_TYPE_CREATED: {pb.TASK_STATUS_PENDING},
+    pb.TASK_EVENT_TYPE_COMPLETED: {pb.TASK_STATUS_COMPLETED},
+    pb.TASK_EVENT_TYPE_REOPENED: {pb.TASK_STATUS_PENDING},
+    pb.TASK_EVENT_TYPE_DELETED: {pb.TASK_STATUS_PENDING, pb.TASK_STATUS_COMPLETED},
 }
 _STATUSES = {
     pb.TASK_STATUS_PENDING: TaskStatus.PENDING,
@@ -42,10 +43,10 @@ def decode_event(body: bytes) -> TaskEvent:
     except DecodeError as error:
         raise InvalidEvent("body is not a TaskEvent") from error
 
-    if message.type not in _KNOWN_TYPES:
+    if message.type not in _STATUSES_BY_TYPE:
         raise InvalidEvent("unknown type")
-    if message.status not in _STATUSES:
-        raise InvalidEvent("unknown status")
+    if message.status not in _STATUSES_BY_TYPE[message.type]:
+        raise InvalidEvent("status does not match the type")
     _timestamp(message, "occurred_at")
     return TaskEvent(
         event_id=_uuid(message, "event_id"),

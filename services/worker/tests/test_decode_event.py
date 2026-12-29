@@ -50,6 +50,9 @@ def test_deletion_keeps_the_last_status():
         {"completed_at": None},
         {"completed_at": CREATED_AT - timedelta(seconds=1)},
         {"status": pb.TASK_STATUS_PENDING},
+        {"status": pb.TASK_STATUS_PENDING, "completed_at": None},
+        {"type": pb.TASK_EVENT_TYPE_CREATED},
+        {"type": pb.TASK_EVENT_TYPE_REOPENED},
     ],
     ids=str,
 )
