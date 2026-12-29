@@ -65,6 +65,7 @@ services:
   worker:
     <<: *hardened
     build: { context: ., dockerfile: services/worker/Dockerfile }
+    stop_grace_period: 15s # finishes in-flight messages before leaving
     environment:
       DATABASE_URL_FILE: /run/taskflow/database_url
       AMQP_URL_FILE: /run/taskflow/amqp_url
