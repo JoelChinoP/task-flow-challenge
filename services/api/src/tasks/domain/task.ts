@@ -58,22 +58,29 @@ export class Task {
   changeStatus(status: TaskStatus, now: Date): TaskChange | null {
     if (status === this.props.status) return null;
     const completed = status === 'COMPLETED';
+    const at = this.notBeforeLastChange(now);
     return new Task({
       ...this.props,
       status,
       version: this.props.version + 1,
-      updatedAt: now,
-      completedAt: completed ? now : null,
-    }).withEvent(completed ? 'completed' : 'reopened', now);
+      updatedAt: at,
+      completedAt: completed ? at : null,
+    }).withEvent(completed ? 'completed' : 'reopened', at);
   }
 
   /** Deletion also takes a version, so that consumers can order it. */
   delete(now: Date): TaskEvent {
+    const at = this.notBeforeLastChange(now);
     return new Task({
       ...this.props,
       version: this.props.version + 1,
-      updatedAt: now,
-    }).withEvent('deleted', now).event;
+      updatedAt: at,
+    }).withEvent('deleted', at).event;
+  }
+
+  /** The system clock can go back; a task completed before its creation would be invalid. */
+  private notBeforeLastChange(now: Date): Date {
+    return now < this.props.updatedAt ? this.props.updatedAt : now;
   }
 
   private withEvent(type: TaskEventType, occurredAt: Date): TaskChange {

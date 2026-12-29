@@ -13,7 +13,8 @@ export class AmqpEventPublisher
 {
   private readonly logger = new Logger(AmqpEventPublisher.name);
   private connection!: RecoveringChannelModel;
-  private channel?: Promise<ConfirmedChannel>;
+  private channel?: ConfirmedChannel;
+  private opening = false;
 
   constructor(private readonly config: AppConfig) {
     super();
@@ -31,21 +32,21 @@ export class AmqpEventPublisher
     this.connection.on('disconnect', (error) => this.logConnectionProblem(error));
     // An 'error' without a listener would crash the process. 'disconnect' follows.
     this.connection.on('error', () => {});
+    this.openChannel();
   }
 
   async publish(event: PendingEvent): Promise<void> {
-    // Shared by the whole batch. While disconnected it stays unresolved until
-    // the reconnection, so retries wait for the same channel.
-    this.channel ??= this.openChannel();
-    const opening = this.channel;
-    // Waiting for the channel has its own limit: giving up here must not leave
-    // a publication behind that would run on reconnection.
-    const channel = await rejectAfter(TIMEOUT_MS, opening);
+    const channel = this.channel;
+    if (!channel) {
+      // Failing at once keeps the event pending without piling up waits during an outage.
+      this.openChannel();
+      throw new Error('RabbitMQ channel is not open');
+    }
     try {
       await rejectAfter(TIMEOUT_MS, channel.publish(event));
     } catch (error) {
       // A channel that does not confirm in time is not trusted again.
-      if (error instanceof TimeoutError && this.channel === opening) {
+      if (error instanceof TimeoutError && this.channel === channel) {
         this.channel = undefined;
         channel.close().catch(() => {});
       }
@@ -57,18 +58,24 @@ export class AmqpEventPublisher
     await this.connection.close();
   }
 
-  private openChannel(): Promise<ConfirmedChannel> {
-    const opening = this.connection.createConfirmChannel().then((channel) => {
-      channel.on('error', (error) => this.logger.warn(`Channel failed: ${error.message}`));
-      channel.on('close', () => this.forget(opening));
-      return new ConfirmedChannel(channel);
-    });
-    opening.catch(() => this.forget(opening));
-    return opening;
-  }
-
-  private forget(channel: Promise<ConfirmedChannel>): void {
-    if (this.channel === channel) this.channel = undefined;
+  /** While disconnected, amqplib completes this after reconnecting. */
+  private openChannel(): void {
+    if (this.opening) return;
+    this.opening = true;
+    this.connection
+      .createConfirmChannel()
+      .then((channel) => {
+        const confirmed = new ConfirmedChannel(channel);
+        channel.on('error', (error) => this.logger.warn(`Channel failed: ${error.message}`));
+        channel.on('close', () => {
+          if (this.channel === confirmed) this.channel = undefined;
+        });
+        this.channel = confirmed;
+      })
+      .catch((error: Error) => this.logger.warn(`Channel not opened: ${error.message}`))
+      .finally(() => {
+        this.opening = false;
+      });
   }
 
   private logConnectionProblem(error: Error): void {

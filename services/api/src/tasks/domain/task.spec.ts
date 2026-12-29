@@ -46,6 +46,11 @@ describe('Task', () => {
     expect(reopened.event.type).toBe('reopened');
   });
 
+  it('never completes a task before its creation, even if the clock goes back', () => {
+    const { task } = Task.create('owner', 'Demo', LATER);
+    expect(task.changeStatus('COMPLETED', CREATED_AT)!.task.props.completedAt).toEqual(LATER);
+  });
+
   it('does nothing when the status is the current one', () => {
     const { task } = Task.create('owner', 'Demo', CREATED_AT);
     expect(task.changeStatus('PENDING', LATER)).toBeNull();
