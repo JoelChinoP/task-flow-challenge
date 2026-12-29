@@ -1,6 +1,6 @@
 # TaskFlow Architect — Arquitectura v1
 
-**Fecha de referencia:** 29 de diciembre de 2026 · **Estado:** diseño acordado, pendiente de implementación.
+**Fecha de referencia:** 29 de diciembre de 2026 · **Estado:** implementada. CI y Terraform quedan fuera de esta entrega.
 
 [README](../README.md) · [Requisitos originales](reto-tecnico.md)
 

@@ -10,7 +10,7 @@ CONVERGENCE_SECONDS=60
 STOPPED=""
 BODY="" STATUS=""
 
-restore() { [ -z "$STOPPED" ] || docker compose start "$STOPPED" >/dev/null; }
+restore() { [ -z "$STOPPED" ] || docker compose --progress quiet start "$STOPPED" >/dev/null; }
 trap restore EXIT
 
 fail() { printf 'FAIL  %s\n      last response: %s %s\n' "$1" "$STATUS" "$BODY" >&2; exit 1; }
@@ -93,20 +93,20 @@ wait_report "$LUIS" 0 0 "second account has its own metrics"
 
 if [ "${1:-}" = "--recovery" ]; then
   echo "== Recovery: worker stopped"
-  docker compose stop worker >/dev/null; STOPPED=worker
+  docker compose --progress quiet stop worker >/dev/null; STOPPED=worker
   request "$ANA" GET /reports/summary;        expect 503 "report fails in a controlled way" REPORT_UNAVAILABLE
   set_status "$ANA" "$SECOND" COMPLETED;      expect 200 "tasks still work"
   create "$ANA" "created without worker"
-  docker compose start worker >/dev/null; STOPPED=""
+  docker compose --progress quiet start worker >/dev/null; STOPPED=""
   wait_report "$ANA" 2 1 "metrics catch up without duplicates"
 
   echo "== Recovery: RabbitMQ stopped"
-  docker compose stop rabbitmq >/dev/null; STOPPED=rabbitmq
+  docker compose --progress quiet stop rabbitmq >/dev/null; STOPPED=rabbitmq
   set_status "$ANA" "$THIRD" COMPLETED;       expect 200 "tasks still work"
   create "$ANA" "created without broker"
   sleep 3
   request "$ANA" GET /reports/summary;        expect 200 "report still answers with the last metrics" '"pendingTasks":2,"completedTasks":1,'
-  docker compose start rabbitmq >/dev/null; STOPPED=""
+  docker compose --progress quiet start rabbitmq >/dev/null; STOPPED=""
   wait_report "$ANA" 2 2 "outbox delivers what was pending"
 fi
 
