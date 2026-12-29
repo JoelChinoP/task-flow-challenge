@@ -1,0 +1,70 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans:
+    Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', 'Source Sans Pro', sans-serif;
+
+  --color-canvas: #eff4f2;
+  --color-surface: #ffffff;
+  --color-line: #c6d3ce;
+  --color-control: #6f857d;
+  --color-ink: #16302a;
+  --color-muted: #4b5f58;
+  --color-pine: #12372f;
+  --color-pine-soft: #c3d9d1;
+  --color-action: #0b6452;
+  --color-action-dark: #084b3d;
+  --color-amber: #f0bd4a;
+  --color-danger: #a12c1c;
+  --color-danger-soft: #fbeae7;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-action;
+  }
+
+  /* Headings only receive focus from code, as a landing point after a view changes. */
+  [tabindex='-1']:focus {
+    outline: none;
+  }
+}
+
+@layer components {
+  /* Busy buttons use aria-disabled instead of disabled so they keep keyboard focus. */
+  .btn {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md px-4 py-2 font-semibold aria-disabled:cursor-default aria-disabled:opacity-60;
+  }
+
+  .btn-primary {
+    @apply bg-action text-white not-aria-disabled:hover:bg-action-dark;
+  }
+
+  .btn-quiet {
+    @apply border border-control bg-surface not-aria-disabled:hover:bg-canvas;
+  }
+
+  .btn-danger {
+    @apply bg-danger text-white not-aria-disabled:hover:brightness-90;
+  }
+
+  .field {
+    @apply min-h-11 w-full rounded-md border border-control bg-surface px-3 py-2;
+  }
+
+  .message {
+    @apply rounded-md border-l-4 px-4 py-3;
+  }
+
+  .message-error {
+    @apply border-danger bg-danger-soft;
+  }
+
+  .message-info {
+    @apply border-amber bg-surface;
+  }
+}
