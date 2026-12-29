@@ -91,24 +91,26 @@
     </p>
   </div>
 
-  <button
-    class="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted not-aria-disabled:hover:bg-action-soft not-aria-disabled:hover:text-action-dark aria-disabled:cursor-default aria-disabled:opacity-60"
-    type="button"
-    title="Editar"
-    aria-disabled={busy}
-    aria-label={`Editar «${task.title}»`}
-    onclick={() => !busy && onedit()}
-  >
-    <Pencil size={18} aria-hidden="true" />
-  </button>
-  <button
-    class="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted not-aria-disabled:hover:bg-danger-soft not-aria-disabled:hover:text-danger aria-disabled:cursor-default aria-disabled:opacity-60"
-    type="button"
-    title="Eliminar"
-    aria-disabled={busy}
-    aria-label={`Eliminar «${task.title}»`}
-    onclick={() => !busy && ondelete()}
-  >
-    <Trash2 size={18} aria-hidden="true" />
-  </button>
+  <div class="flex shrink-0 max-sm:flex-col">
+    <button
+      class="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted not-aria-disabled:hover:bg-action-soft not-aria-disabled:hover:text-action-dark aria-disabled:cursor-default aria-disabled:opacity-60"
+      type="button"
+      title="Editar"
+      aria-disabled={busy}
+      aria-label={`Editar «${task.title}»`}
+      onclick={() => !busy && onedit()}
+    >
+      <Pencil size={18} aria-hidden="true" />
+    </button>
+    <button
+      class="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted not-aria-disabled:hover:bg-danger-soft not-aria-disabled:hover:text-danger aria-disabled:cursor-default aria-disabled:opacity-60"
+      type="button"
+      title="Eliminar"
+      aria-disabled={busy}
+      aria-label={`Eliminar «${task.title}»`}
+      onclick={() => !busy && ondelete()}
+    >
+      <Trash2 size={18} aria-hidden="true" />
+    </button>
+  </div>
 </div>

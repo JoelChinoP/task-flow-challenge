@@ -61,7 +61,7 @@
     </button>
   </div>
   <details class="mt-2">
-    <summary class="inline-flex min-h-11 cursor-pointer items-center font-semibold text-action">
+    <summary class="w-fit cursor-pointer py-2.5 font-semibold text-action">
       Añadir descripción y vencimiento
     </summary>
     <div class="mt-2 flex flex-col gap-4">
