@@ -1,0 +1,84 @@
+# Contratos v1
+
+Congelados al cerrar F01. Un cambio incompatible abre una versión nueva; los números de campo retirados se reservan.
+
+## REST
+
+Base `/api/v1`, JSON en camelCase, fechas ISO 8601 en UTC, identificadores UUID. OpenAPI en `/api/v1/docs`.
+
+| Método y ruta | Cuerpo | Éxito | Errores propios |
+|---|---|---|---|
+| `GET /health` | — | `200 {"status":"ok"}` | `503` sin base de datos |
+| `POST /auth/register` | `{email, password}` | `201` Session | `400`, `409 EMAIL_TAKEN` |
+| `POST /auth/login` | `{email, password}` | `200` Session | `400`, `401 INVALID_CREDENTIALS` |
+| `GET /tasks?status=` | — | `200 {"items": Task[]}` | `400` |
+| `POST /tasks` | `{title}` | `201` Task | `400` |
+| `PATCH /tasks/:id` | `{status}` | `200` Task | `400`, `404 TASK_NOT_FOUND` |
+| `DELETE /tasks/:id` | — | `204` | `400`, `404 TASK_NOT_FOUND` |
+| `GET /reports/summary` | — | `200` Report | `503 REPORT_UNAVAILABLE` |
+
+Salvo `health` y `auth`, todas exigen `Authorization: Bearer <accessToken>` y responden `401 UNAUTHENTICATED` si falta, es inválido o ha caducado.
+
+- `email`: válido, hasta 254 caracteres; se guarda sin espacios y en minúsculas. `password`: de 8 a 128 caracteres.
+- `title`: de 1 a 200 caracteres después de recortar espacios. `status`: `PENDING` o `COMPLETED`.
+- Las propiedades desconocidas se rechazan con `400`.
+- Una tarea ajena responde igual que una inexistente: `404 TASK_NOT_FOUND`.
+- Pedir el estado que la tarea ya tiene devuelve `200` sin subir la versión ni emitir evento.
+- La lista llega de la más reciente a la más antigua.
+
+```json
+// Session
+{"accessToken":"eyJ...","tokenType":"Bearer","expiresIn":3600,
+ "user":{"id":"0d7f0f0e-8f0c-4c39-9b1a-2f5a5e6f7a01","email":"ana@example.com"}}
+
+// Task
+{"id":"5b0c2f8e-5a59-4a51-a3a5-0c9d3c1b2e11","title":"Preparar demo","status":"COMPLETED","version":2,
+ "createdAt":"2026-12-29T10:00:00.000Z","updatedAt":"2026-12-29T10:10:00.000Z","completedAt":"2026-12-29T10:10:00.000Z"}
+
+// Report (una pendiente; completadas en 10 y 20 minutos)
+{"pendingTasks":1,"completedTasks":2,"averageResolutionSeconds":900,"generatedAt":"2026-12-29T11:00:00.000Z"}
+
+// Report sin completadas
+{"pendingTasks":1,"completedTasks":0,"averageResolutionSeconds":null,"generatedAt":"2026-12-29T11:00:00.000Z"}
+
+// Error. `details` solo aparece con VALIDATION_ERROR
+{"statusCode":400,"code":"VALIDATION_ERROR","message":"Request validation failed",
+ "details":["title must be longer than or equal to 1 characters"]}
+```
+
+Códigos genéricos: `VALIDATION_ERROR` (400), `UNAUTHENTICATED` (401), `NOT_FOUND` (404, ruta), `TOO_MANY_REQUESTS` (429, emitido por Nginx en `/auth`), `INTERNAL_ERROR` (500). Nginx puede devolver 502/504 sin cuerpo JSON.
+
+## JWT
+
+HS256, `iss=taskflow-api`, `aud=taskflow-web`, `sub=<id de usuario>`, `iat`, `exp` a 3600 s. La verificación fija algoritmo, emisor y audiencia. Un token cuyo usuario ya no existe responde `401`.
+
+## gRPC
+
+[`analytics.v1.AnalyticsService/GetReport`](proto/analytics/v1/analytics.proto), sin TLS dentro de la red privada de Compose. La API fija un plazo de 2 s; cualquier fallo o vencimiento se traduce a `503 REPORT_UNAVAILABLE`. El worker sirve también `grpc.health.v1.Health` (servicio `""` y `analytics.v1.AnalyticsService`).
+
+## AMQP
+
+Cuerpo: [`events.v1.TaskEvent`](proto/events/v1/task_event.proto) binario.
+
+| Recurso | Definición |
+|---|---|
+| Exchange de eventos | `taskflow.events`, topic, durable |
+| Rutas | `task.created`, `task.completed`, `task.reopened`, `task.deleted` |
+| Cola | `analytics.tasks`, quorum, durable, enlazada con `task.*` |
+| Fallidos | exchange `taskflow.dlx` (fanout) → cola `analytics.tasks.dlq` (quorum) |
+
+La topología se declara en `infrastructure/rabbitmq` y RabbitMQ la carga al arrancar. **Los servicios no declaran recursos**: sus usuarios no tienen permiso `configure`. La API solo escribe en `taskflow.events`; el worker solo lee de `analytics.tasks`.
+
+Publicación: persistente, `mandatory`, con confirmación, `message_id` igual a `event_id`, `content_type=application/x-protobuf` y `type` igual a la ruta. Un mensaje devuelto o sin confirmar sigue pendiente en la outbox.
+
+Consumo: confirmación manual después del commit. Un mensaje inválido se rechaza sin reencolar (DLQ). Un fallo transitorio se reintenta con espera creciente y un número limitado de intentos; al agotarlos, DLQ.
+
+## Procesos y configuración
+
+| Servicio | Puerto interno | Usuario | Variables |
+|---|---|---|---|
+| web | 8080 HTTP (publicado) | 101 | — |
+| api | 3000 HTTP | 1000 | `DATABASE_URL`, `AMQP_URL`, `JWT_SECRET`, `ANALYTICS_GRPC_URL` (`worker:50051`), `PORT` (3000) |
+| worker | 50051 gRPC | 10001 | `DATABASE_URL` (`postgresql+asyncpg://`), `AMQP_URL`, `GRPC_PORT` (50051) |
+
+`DATABASE_URL`, `AMQP_URL` y `JWT_SECRET` también se aceptan como `<NOMBRE>_FILE`, con la ruta de un archivo que contiene el valor; es lo que usa Compose (`/run/taskflow/database_url`, `amqp_url`, `jwt_secret`). El proceso falla al arrancar si falta un valor o `JWT_SECRET` tiene menos de 32 caracteres. Cada servicio aplica sus migraciones antes de aceptar tráfico. Las imágenes se construyen con la raíz del monorepo como contexto.

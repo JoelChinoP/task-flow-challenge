@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package analytics.v1;
+
+import "google/protobuf/timestamp.proto";
+
+service AnalyticsService {
+  // Metrics of a single user. A user without tasks gets zeros, not NOT_FOUND.
+  // INVALID_ARGUMENT when user_id is not a UUID.
+  rpc GetReport(GetReportRequest) returns (GetReportResponse);
+}
+
+message GetReportRequest {
+  // Always taken by the API from the verified JWT, never from user input.
+  string user_id = 1;
+}
+
+message GetReportResponse {
+  int32 pending_tasks = 1;
+  int32 completed_tasks = 2;
+  // Unset when there are no completed tasks.
+  optional double average_resolution_seconds = 3;
+  google.protobuf.Timestamp generated_at = 4;
+}

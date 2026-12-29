@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package events.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Body of every message published to the `taskflow.events` exchange.
+// Each event is a full snapshot of the task, so consumers can apply the
+// highest task_version they have seen and safely drop anything older.
+message TaskEvent {
+  // UUID. Stable across redeliveries: consumers deduplicate on it.
+  string event_id = 1;
+  TaskEventType type = 2;
+  string task_id = 3;
+  string owner_id = 4;
+  // Starts at 1 and grows by 1 with every change, deletion included.
+  int32 task_version = 5;
+  // State after the change. For deletions, the last state before it.
+  TaskStatus status = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+  google.protobuf.Timestamp created_at = 8;
+  // Present only when status is TASK_STATUS_COMPLETED.
+  google.protobuf.Timestamp completed_at = 9;
+}
+
+enum TaskEventType {
+  TASK_EVENT_TYPE_UNSPECIFIED = 0;
+  TASK_EVENT_TYPE_CREATED = 1;
+  TASK_EVENT_TYPE_COMPLETED = 2;
+  TASK_EVENT_TYPE_REOPENED = 3;
+  TASK_EVENT_TYPE_DELETED = 4;
+}
+
+enum TaskStatus {
+  TASK_STATUS_UNSPECIFIED = 0;
+  TASK_STATUS_PENDING = 1;
+  TASK_STATUS_COMPLETED = 2;
+}
