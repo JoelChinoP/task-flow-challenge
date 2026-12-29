@@ -14,9 +14,9 @@ put() { # put <file> <value>
 }
 
 # RabbitMQ's documented format: base64(salt + sha256(salt + password))
+# shellcheck disable=SC2059 # printf's format string is the escaped binary salt, by design
 rabbit_hash() {
   salt=$(openssl rand -hex 4)
-  # shellcheck disable=SC2059 # the format string is the binary salt, by design
   salt_bin=$(printf '%s' "$salt" | sed 's/../\\x&/g')
   {
     printf "$salt_bin"
