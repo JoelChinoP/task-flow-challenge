@@ -25,7 +25,7 @@ Si el 8080 está ocupado: `WEB_PORT=9090 docker compose up --build`.
 1. Crea una cuenta y añade dos o tres tareas, alguna con vencimiento.
 2. Completa una y pulsa «Generar reporte». Las métricas llegan por eventos, así que pueden tardar un par de segundos en reflejar el último cambio.
 3. Detén el worker con `docker compose stop worker` y completa otra tarea: la lista sigue funcionando y el reporte avisa de que no está disponible.
-4. Mira el evento en espera con `scripts/metrics.sh`.
+4. Espera unos cinco segundos, lo que tarda RabbitMQ en actualizar sus cifras, y mira el evento en cola con `scripts/metrics.sh`.
 5. Arranca el worker con `docker compose start worker` y actualiza el reporte: las cifras se recuperan sin duplicados.
 
 | Calendario | Detalle |

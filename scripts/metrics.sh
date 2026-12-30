@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # A read-only snapshot of the two places where task events can accumulate.
+# RabbitMQ refreshes its figures every few seconds, so they can lag behind.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
