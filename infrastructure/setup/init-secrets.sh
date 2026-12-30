@@ -1,5 +1,5 @@
 #!/bin/sh
-# Creates the local passwords on first boot and gives each service a folder with only its own.
+# Creates the local passwords on first boot and gives each service a volume with only its own.
 # Existing values are kept, so restarts never lock services out of their data.
 set -eu
 umask 077

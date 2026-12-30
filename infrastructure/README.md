@@ -45,23 +45,26 @@ Solo `web` publica un puerto y lo hace en `127.0.0.1`, porque en local no hay TL
 | Problema | Decisión | Alternativa descartada |
 |---|---|---|
 | El reto prohíbe credenciales en el código y pide un único comando | [`init-secrets.sh`](setup/init-secrets.sh) genera valores aleatorios en el primer arranque | Un archivo `.env` de ejemplo, que exige un paso previo o acaba con contraseñas conocidas |
-| Un servicio comprometido no debe leer secretos ajenos | Una carpeta por servicio con permisos `0400` y el usuario de ese contenedor | Un volumen común de secretos |
+| Un servicio comprometido no debe leer secretos ajenos | Un volumen por servicio con permisos `0400` y el usuario de ese contenedor | Un volumen común de secretos |
 | Reiniciar no debe dejar a un servicio sin acceso a sus datos | Los valores existentes se conservan | Regenerar en cada arranque |
 
 Los servicios reciben la ruta del archivo en variables `*_FILE` y también aceptan el valor directo, que es la forma que usa AWS Secrets Manager
 
 ## <img src="../docs/images/icons/data.png" width="28" alt=""> Datos locales
 
-```text
-.volumes/
-├── postgres/tasks       base de la API
-├── postgres/analytics   base del worker
-├── rabbitmq             mensajes en cola
-└── secrets              una carpeta por servicio
-```
+| Volumen | Contenido |
+|---|---|
+| `tasks-db-data` | Base de la API |
+| `analytics-db-data` | Base del worker |
+| `rabbitmq-data` | Mensajes en cola |
+| `*-secrets` | Credenciales, un volumen por servicio |
 
-- La carpeta está fuera de Git y de la imagen
-- Sus archivos pertenecen a los usuarios de los contenedores, por eso borrarla requiere `sudo`
+| Problema | Decisión | Alternativa descartada |
+|---|---|---|
+| Los datos deben pertenecer al usuario de cada contenedor en cualquier sistema | Volúmenes gestionados por Docker | Carpetas del proyecto montadas, que dependen de los permisos del sistema anfitrión y fallan en Windows |
+
+- Los volúmenes quedan fuera del repositorio y de las imágenes
+- `docker compose down` los conserva y `docker compose down -v` los borra
 - Datos y secretos se borran juntos, porque una base conserva la contraseña con la que se creó
 
 ## <img src="../docs/images/icons/patterns.png" width="28" alt=""> Imágenes y contenedores
@@ -93,7 +96,7 @@ Configuración en [`nginx.conf`](nginx/nginx.conf)
 
 ```bash
 docker compose exec api sh                      # falla: la imagen no tiene shell
-sudo ls -ln .volumes/secrets/api                # -r-------- 1000
+docker compose run --rm --entrypoint ls setup -ln /secrets/api   # -r-------- 1000
 docker compose exec web wget -T2 tasks-db:5432  # bad address
 docker compose exec web id                      # uid=101(nginx)
 docker compose ps                               # solo web publica un puerto
@@ -144,6 +147,6 @@ Flujo en [`ci.yml`](../.github/workflows/ci.yml) con permiso de solo lectura, si
 | Contenedores `api` y `worker` | ECS Fargate con imágenes en ECR |
 | `tasks-db` y `analytics-db` | Dos instancias de RDS |
 | RabbitMQ | Amazon MQ |
-| `.volumes/secrets` | Secrets Manager |
+| Volúmenes de secretos | Secrets Manager |
 
 Detalle en [Despliegue en AWS](../docs/despliegue-aws.md) y red descrita en [Terraform](terraform/README.md)

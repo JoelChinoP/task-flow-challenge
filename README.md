@@ -32,10 +32,9 @@ docker compose up --build
 |---|---|
 | Usar otro puerto | `WEB_PORT=9090 docker compose up --build` |
 | Detener conservando los datos | `docker compose down` |
-| Empezar de cero | `docker compose down` y después `sudo rm -r .volumes` |
-| Ejecutar en Windows | Clonar el repositorio dentro de WSL 2 |
+| Empezar de cero | `docker compose down -v` |
 
-Las contraseñas se generan en el primer arranque y todo el estado local queda en `.volumes/`, fuera de Git
+Las contraseñas se generan en el primer arranque y todo el estado local queda en volúmenes de Docker, fuera del repositorio
 
 ## <img src="docs/images/icons/flow.png" width="28" alt=""> Probar en tres minutos
 
@@ -119,7 +118,7 @@ Cada patrón con su alternativa descartada en el [README de la API](services/api
 |---|---|---|
 | Recuperación ante fallos | Las métricas convergen tras detener el worker y RabbitMQ | `scripts/smoke.sh --recovery` |
 | Aislamiento de datos | El worker no puede resolver el nombre de la base de tareas | `docker compose exec web wget -T2 tasks-db:5432` |
-| Secretos | Ninguno en el repositorio y cada servicio recibe solo los suyos con permisos `0400` | `sudo ls -ln .volumes/secrets/api` |
+| Secretos | Ninguno en el repositorio y cada servicio recibe solo los suyos con permisos `0400` | `docker compose run --rm --entrypoint ls setup -ln /secrets/api` |
 | Imágenes mínimas | API y worker en distroless, sin shell ni gestor de paquetes | `docker compose exec api sh` |
 | Trazabilidad | Un identificador sigue cada petición por HTTP, gRPC y RabbitMQ | `docker compose logs \| grep <traceId>` |
 | Privacidad en registros | Nginx no registra parámetros de búsqueda ni en accesos ni en errores | [nginx.conf](infrastructure/nginx/nginx.conf) |

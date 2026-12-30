@@ -44,7 +44,7 @@ flowchart TB
 | Contenedores `api` y `worker` | Servicios ECS Fargate, imágenes en ECR | Mismas imágenes; cambian los secretos y direcciones. |
 | Dos PostgreSQL, `tasks-db` y `analytics-db` | Dos instancias RDS | Mismo aislamiento por red. El servicio pasa a usar un rol sin privilegios de administrador. |
 | RabbitMQ con definiciones | Amazon MQ, clúster en varias zonas | La topología se carga como paso de despliegue. |
-| Secretos en `.volumes/secrets` | Secrets Manager | Credenciales con rotación y auditoría. |
+| Secretos en volúmenes de Docker | Secrets Manager | Credenciales con rotación y auditoría. |
 
 ECS en vez de EKS: son dos servicios y no justifican operar Kubernetes. Amazon MQ en vez de SQS/SNS: conserva el protocolo y el código probados en local, a cambio de un coste fijo de broker.
 

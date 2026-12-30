@@ -21,7 +21,6 @@ x-postgres: &postgres
   depends_on:
     setup: { condition: service_completed_successfully }
 
-# All local state lives in .volumes, which is not in Git.
 services:
   # One-shot: writes the local credentials, then exits.
   setup:
@@ -32,7 +31,11 @@ services:
     volumes:
       - ./infrastructure/setup/init-secrets.sh:/setup/init-secrets.sh:ro
       - ./infrastructure/rabbitmq/definitions.template.json:/setup/definitions.template.json:ro
-      - ./.volumes/secrets:/secrets
+      - tasks-db-secrets:/secrets/tasks-db
+      - analytics-db-secrets:/secrets/analytics-db
+      - rabbitmq-secrets:/secrets/rabbitmq
+      - api-secrets:/secrets/api
+      - worker-secrets:/secrets/worker
 
   # One database per service: only its owner has the password and shares a network with it.
   tasks-db:
@@ -42,8 +45,8 @@ services:
       POSTGRES_USER: taskflow_api
       POSTGRES_PASSWORD_FILE: /run/taskflow/password
     volumes:
-      - ./.volumes/postgres/tasks:/var/lib/postgresql
-      - ./.volumes/secrets/tasks-db:/run/taskflow:ro
+      - tasks-db-data:/var/lib/postgresql
+      - tasks-db-secrets:/run/taskflow:ro
     networks: [tasks]
 
   analytics-db:
@@ -53,8 +56,8 @@ services:
       POSTGRES_USER: taskflow_worker
       POSTGRES_PASSWORD_FILE: /run/taskflow/password
     volumes:
-      - ./.volumes/postgres/analytics:/var/lib/postgresql
-      - ./.volumes/secrets/analytics-db:/run/taskflow:ro
+      - analytics-db-data:/var/lib/postgresql
+      - analytics-db-secrets:/run/taskflow:ro
     networks: [analytics]
 
   rabbitmq:
@@ -62,8 +65,8 @@ services:
     hostname: rabbitmq # the data directory is named after the node
     restart: unless-stopped
     volumes:
-      - ./.volumes/rabbitmq:/var/lib/rabbitmq
-      - ./.volumes/secrets/rabbitmq:/run/taskflow:ro
+      - rabbitmq-data:/var/lib/rabbitmq
+      - rabbitmq-secrets:/run/taskflow:ro
       - ./infrastructure/rabbitmq/30-taskflow.conf:/etc/rabbitmq/conf.d/30-taskflow.conf:ro
     networks: [backend]
     healthcheck:
@@ -85,7 +88,7 @@ services:
     environment:
       DATABASE_URL_FILE: /run/taskflow/database_url
     volumes:
-      - ./.volumes/secrets/worker:/run/taskflow:ro
+      - worker-secrets:/run/taskflow:ro
     networks: [analytics]
     depends_on:
       analytics-db: { condition: service_healthy }
@@ -99,7 +102,7 @@ services:
       AMQP_URL_FILE: /run/taskflow/amqp_url
       GRPC_PORT: "50051"
     volumes:
-      - ./.volumes/secrets/worker:/run/taskflow:ro
+      - worker-secrets:/run/taskflow:ro
     networks: [backend, analytics]
     healthcheck:
       test: ["CMD", "/app/.venv/bin/python", "-m", "taskflow_worker.healthcheck"]
@@ -119,7 +122,7 @@ services:
     environment:
       DATABASE_URL_FILE: /run/taskflow/database_url
     volumes:
-      - ./.volumes/secrets/api:/run/taskflow:ro
+      - api-secrets:/run/taskflow:ro
     networks: [tasks]
     depends_on:
       tasks-db: { condition: service_healthy }
@@ -134,7 +137,7 @@ services:
       ANALYTICS_GRPC_URL: worker:50051
       PORT: "3000"
     volumes:
-      - ./.volumes/secrets/api:/run/taskflow:ro
+      - api-secrets:/run/taskflow:ro
     networks: [edge, backend, tasks]
     healthcheck:
       test:
@@ -176,3 +179,14 @@ networks:
     internal: true
   analytics:
     internal: true
+
+# Managed by Docker, so owners and permissions behave the same on Linux, macOS and Windows.
+volumes:
+  tasks-db-data:
+  tasks-db-secrets:
+  analytics-db-data:
+  analytics-db-secrets:
+  rabbitmq-data:
+  rabbitmq-secrets:
+  api-secrets:
+  worker-secrets:

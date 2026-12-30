@@ -140,7 +140,7 @@ Fuentes de versiones: [npm](https://www.npmjs.com/), [PyPI](https://pypi.org/), 
 ## Operación y calidad
 
 - **Local:** `docker compose up --build` deberá levantar seis contenedores permanentes: web con Nginx, API, worker, RabbitMQ y un PostgreSQL por servicio. Tres más se ejecutan una vez: credenciales y migraciones de cada base. Solo Nginx publicará un puerto por defecto. RabbitMQ Management se reservará para diagnóstico local.
-- **Linux y seguridad:** proxy inverso en Nginx, usuarios sin privilegios, permisos mínimos, secretos fuera de Git, configuración validada al inicio, migraciones automáticas y datos persistentes en `.volumes/`. Scripts de Bash y comandos de pnpm facilitan las comprobaciones.
+- **Linux y seguridad:** proxy inverso en Nginx, usuarios sin privilegios, permisos mínimos, secretos fuera de Git, configuración validada al inicio, migraciones automáticas y datos persistentes en volúmenes de Docker. Scripts de Bash y comandos de pnpm facilitan las comprobaciones.
 - **Repositorio:** Git, Conventional Commits y EditorConfig. Markdown y Mermaid documentarán la arquitectura; las decisiones posteriores con impacto en los contratos se registrarán mediante ADR.
 - **CI:** GitHub Actions ejecutará lint, formato, tipos, pruebas y compilación. Jest cubrirá reglas de negocio y propiedad de tareas; pytest, duplicados y eventos desordenados; Vitest, estados de la interfaz; Playwright, el flujo desde el acceso hasta el reporte.
 - **Prueba de recuperación:** detener el worker, completar tareas, reiniciarlo y verificar que las métricas convergen sin duplicados. Repetir con RabbitMQ detenido para comprobar la recuperación desde la outbox.
