@@ -19,7 +19,7 @@
 </script>
 
 <section
-  class="px-4 py-10 sm:px-8 lg:sticky lg:top-0 lg:px-10 lg:py-12"
+  class="px-4 py-10 sm:px-8 lg:sticky lg:top-0 lg:px-10 desk:py-6"
   aria-labelledby="report-heading"
   aria-busy={report.loading}
 >
@@ -28,28 +28,41 @@
   <div role="status">
     {#if report.current}
       {const current = $derived(report.current)}
-      <dl class="grid grid-cols-2 gap-x-4 gap-y-8">
+      <div class="mb-5 flex items-center gap-5">
+        <svg
+          viewBox="0 0 100 100"
+          class="size-24 shrink-0 -rotate-90 fill-none stroke-10"
+          aria-hidden="true"
+        >
+          <circle cx="50" cy="50" r="43" class="stroke-pine-line" />
+          <circle
+            cx="50"
+            cy="50"
+            r="43"
+            pathLength="100"
+            stroke-dasharray="100"
+            stroke-dashoffset={100 - completedShare}
+            class="stroke-amber motion-safe:transition-[stroke-dashoffset] motion-safe:duration-500"
+          />
+        </svg>
+        <p class="text-pine-soft">
+          <strong class="block text-4xl tracking-tight text-white tabular-nums">
+            {Math.round(completedShare)} %
+          </strong>
+          completado de {total} {total === 1 ? 'tarea' : 'tareas'}
+        </p>
+      </div>
+      <dl class="grid grid-cols-2 gap-x-4 gap-y-5">
         <div class="col-span-2">
           <dt class="text-pine-soft">Tiempo medio de resolución</dt>
           {#if current.averageResolutionSeconds === null}
             <dd class="mt-1 text-2xl font-bold">Sin tareas completadas</dd>
           {:else}
-            <dd class="mt-1 text-5xl font-bold tracking-tight tabular-nums">
+            <dd class="mt-1 text-3xl font-bold tracking-tight tabular-nums">
               {formatDuration(current.averageResolutionSeconds)}
             </dd>
           {/if}
         </div>
-        {#if total > 0}
-          <!-- SVG attributes instead of inline styles, which the CSP blocks. -->
-          <svg class="col-span-2 h-4 w-full rounded-full" aria-hidden="true">
-            <rect class="fill-pine-line" width="100%" height="100%" />
-            <rect
-              class="fill-amber motion-safe:transition-[width] motion-safe:duration-500"
-              width={`${completedShare}%`}
-              height="100%"
-            />
-          </svg>
-        {/if}
         <div>
           <dt class="flex items-center gap-2 text-pine-soft">
             <span class="size-3 rounded-full bg-amber" aria-hidden="true"></span>
@@ -65,7 +78,7 @@
           <dd class="text-3xl font-bold tabular-nums">{current.pendingTasks}</dd>
         </div>
       </dl>
-      <p class="mt-8 text-sm text-pine-soft">
+      <p class="mt-5 text-sm text-pine-soft">
         Generado el
         <time datetime={current.generatedAt}>{formatPreciseDate(current.generatedAt)}</time>
       </p>

@@ -27,11 +27,13 @@
 
 @layer base {
   /* The width must not change when the scrollbar comes and goes. */
-  html {
-    scrollbar-gutter: stable;
+  @media (width >= 40rem) {
+    html {
+      scrollbar-gutter: stable;
 
-    @variant desk {
-      scrollbar-gutter: auto;
+      @variant desk {
+        scrollbar-gutter: auto;
+      }
     }
   }
 
@@ -57,6 +59,7 @@
 
   /* Busy buttons use aria-disabled instead of disabled so they keep keyboard focus. */
   .btn {
+    @apply motion-safe:transition-colors;
     @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2 font-semibold aria-disabled:cursor-default aria-disabled:opacity-60;
   }
 
@@ -90,5 +93,25 @@
 
   .message-info {
     @apply border-amber bg-surface;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    dialog[open],
+    .toast,
+    .sort-menu,
+    ul[aria-busy='false'] {
+      animation: enter 180ms ease-out;
+    }
+  }
+
+  button {
+    @apply motion-safe:transition-[background-color,color,transform] motion-safe:active:scale-[0.98];
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0.4;
+    transform: translateY(4px);
   }
 }

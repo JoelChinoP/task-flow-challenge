@@ -13,11 +13,12 @@
     busy: boolean;
     now: Date;
     ontoggle: () => void;
+    onview: () => void;
     onedit: () => void;
     ondelete: () => void;
   }
 
-  let { task, busy, now, ontoggle, onedit, ondelete }: Props = $props();
+  let { task, busy, now, ontoggle, onview, onedit, ondelete }: Props = $props();
 
   const completed = $derived(task.status === 'COMPLETED');
   const action = $derived(completed ? 'Reabrir' : 'Completar');
@@ -61,17 +62,20 @@
   </button>
 
   <div class="min-w-0 flex-1 py-1 desk:py-0">
-    <!-- One line each where rows have a fixed height; the whole text is in the edit dialog. -->
+    <!-- The title opens the full text without entering edit mode. -->
     <div class="desk:flex desk:items-baseline desk:gap-3">
-      <p
+      <button
+        type="button"
+        onclick={onview}
+        aria-label={`Ver detalles de «${task.title}»`}
         class={[
-          'text-lg leading-snug font-semibold wrap-anywhere desk:line-clamp-1 desk:max-w-3/5 desk:shrink-0 desk:only:max-w-full',
+          'cursor-pointer text-left text-lg leading-snug font-semibold wrap-anywhere underline-offset-4 hover:text-action hover:underline desk:line-clamp-1 desk:max-w-3/5 desk:shrink-0 desk:only:max-w-full',
           completed && 'text-muted',
         ]}
         title={task.title}
       >
         {task.title}
-      </p>
+      </button>
       {#if task.description}
         <p
           class="mt-1 line-clamp-3 wrap-anywhere whitespace-pre-line text-muted desk:line-clamp-1 desk:leading-snug desk:whitespace-normal"

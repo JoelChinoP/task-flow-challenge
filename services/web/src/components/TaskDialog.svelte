@@ -1,5 +1,7 @@
 <script lang="ts">
   import { flushSync } from 'svelte';
+  import CalendarDays from '@lucide/svelte/icons/calendar-days';
+  import DueCalendar from './DueCalendar.svelte';
   import type { Task, TaskDetails } from '../api/types';
   import { fromLocalInput, TIME_ZONE, toLocalInput } from '../lib/format';
   import { describeError, isOutcomeUnknown } from '../lib/messages';
@@ -18,7 +20,10 @@
   let task = $state.raw<Task | null>(null);
   let title = $state('');
   let description = $state('');
-  let due = $state('');
+  let calendar: DueCalendar;
+  let day = $state('');
+  let time = $state('');
+  let invalidTime = $state(false);
 
   const error = $derived.by(() => {
     if (!tasks.createError) return null;
@@ -36,7 +41,10 @@
       task = target;
       title = target?.title ?? '';
       description = target?.description ?? '';
-      due = target?.dueAt ? toLocalInput(target.dueAt) : '';
+      const due = target?.dueAt ? toLocalInput(target.dueAt) : '';
+      day = due.slice(0, 10);
+      time = due.slice(11);
+      invalidTime = false;
       tasks.createError = null;
     });
     dialog.showModal();
@@ -45,10 +53,14 @@
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
+    const local = day ? `${day}T${time}` : '';
+    const dueAt = fromLocalInput(local);
+    invalidTime = dueAt !== null && toLocalInput(dueAt) !== local;
+    if (invalidTime) return;
     const details = {
       title: title.trim(),
       description: description.trim() || null,
-      dueAt: fromLocalInput(due),
+      dueAt,
     };
     if (task) {
       dialog.close();
@@ -98,16 +110,55 @@
     </div>
     <div>
       <label class="mb-1 block font-semibold" for="task-due">Vencimiento (opcional)</label>
-      <input
-        class="field sm:w-64"
-        id="task-due"
-        type="datetime-local"
-        min="1000-01-02T00:00"
-        max="2999-12-30T23:59"
-        readonly={tasks.creating}
-        aria-describedby="task-zone"
-        bind:value={due}
-      />
+      <div class="flex flex-wrap gap-2">
+        <div class="relative min-w-40 flex-1">
+          <input
+            class="field pr-12 [&::-webkit-calendar-picker-indicator]:hidden"
+            id="task-due"
+            type="date"
+            min="1000-01-02"
+            max="2999-12-30"
+            readonly={tasks.creating}
+            required={!!time}
+            aria-describedby="task-zone"
+            bind:value={day}
+          />
+          <button
+            type="button"
+            aria-label="Abrir calendario"
+            disabled={tasks.creating}
+            onclick={() => calendar.open()}
+            class="absolute inset-y-0 right-0 grid w-11 cursor-pointer place-items-center rounded-lg text-action hover:bg-action-soft"
+          >
+            <CalendarDays size={19} />
+          </button>
+        </div>
+        <input
+          class="field w-32"
+          type="time"
+          aria-label="Hora de vencimiento"
+          required={!!day}
+          readonly={tasks.creating}
+          bind:value={time}
+        />
+      </div>
+      {#if day || time}
+        <button
+          type="button"
+          class="mt-1 cursor-pointer text-sm font-semibold text-action hover:underline"
+          disabled={tasks.creating}
+          onclick={() => {
+            day = '';
+            time = '';
+            invalidTime = false;
+          }}
+        >
+          Quitar vencimiento
+        </button>
+      {/if}
+      {#if invalidTime}
+        <p role="alert" class="text-danger">Esa hora no existe en tu zona. Elige otra.</p>
+      {/if}
       <p class="mt-1 text-sm text-muted" id="task-zone">Fecha y hora de tu zona: {TIME_ZONE}.</p>
     </div>
     <div role="alert">
@@ -128,3 +179,12 @@
     </div>
   </form>
 </dialog>
+
+<DueCalendar
+  bind:this={calendar}
+  day={day >= '1000-01-02' && day <= '2999-12-30' && day.length === 10 ? day : ''}
+  onpick={(date) => {
+    day = date;
+    time ||= '18:00';
+  }}
+/>

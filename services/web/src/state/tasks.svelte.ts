@@ -29,7 +29,7 @@ export class TasksState {
   creating = $state(false);
   createError = $state.raw<ApiError | null>(null);
   notice = $state.raw<TaskNotice | null>(null);
-  /** Last successful change, for screen readers. */
+  /** Last successful change, announced by the status toast. */
   announcement = $state('');
   readonly busy = new SvelteSet<string>();
 
@@ -101,6 +101,8 @@ export class TasksState {
   async create(details: TaskDetails): Promise<boolean> {
     if (!this.canCreate) return false;
     this.creating = true;
+    this.notice = null;
+    this.announcement = '';
     this.#changes++;
     this.createError = null;
     try {
@@ -146,6 +148,7 @@ export class TasksState {
   async #run(task: Task, apply: () => Promise<void>, retry: () => Promise<void>): Promise<void> {
     if (this.status !== 'ready' || this.busy.has(task.id)) return;
     this.busy.add(task.id);
+    this.announcement = '';
     this.#changes++;
     this.notice = null;
     try {

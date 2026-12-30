@@ -265,6 +265,19 @@ describe('tasks', () => {
     );
   });
 
+  it('selects a calendar day and offers an editable local time', async () => {
+    const { user } = await openWorkspace({});
+    await taskItem('Preparar demo');
+    await typeNewTask(user, 'Reunión');
+    const date = screen.getByLabelText<HTMLInputElement>('Vencimiento (opcional)');
+    await user.type(date, '2027-02-10');
+    await user.click(button('Abrir calendario'));
+    const calendar = within(screen.getByRole('dialog', { name: 'Calendario de vencimiento' }));
+    await user.click(calendar.getByText('15'));
+    expect(date.value).toBe('2027-02-15');
+    expect(screen.getByLabelText<HTMLInputElement>('Hora de vencimiento').value).toBe('18:00');
+  });
+
   it('creates a task with description and due date', async () => {
     let sent: unknown;
     const created = task('3', 'Demo', {
@@ -281,10 +294,17 @@ describe('tasks', () => {
     api.routes['GET /tasks'] = () => items(created, demo, review);
     await typeNewTask(user, 'Demo');
     await user.type(screen.getByLabelText(/Descripción/), ' Llevar cable ');
-    await user.type(screen.getByLabelText(/Vencimiento/), '2020-01-31T17:30');
+    await user.type(screen.getByLabelText(/Vencimiento/), '2020-01-31');
+    await user.type(screen.getByLabelText('Hora de vencimiento'), '17:30');
     await user.click(button('Crear tarea'));
 
     await screen.findByText('Llevar cable');
+    expect(screen.getByText('Tarea creada: Demo')).toBeTruthy();
+    await user.click(button('Ver detalles de «Demo»'));
+    const details = within(screen.getByRole('dialog', { name: 'Demo' }));
+    expect(details.getByText('Llevar cable')).toBeTruthy();
+    expect(details.queryByRole('textbox')).toBeNull();
+    await user.click(details.getByRole('button', { name: 'Cerrar detalles' }));
     expect(screen.getByText('Venció el 31 ene 2020, 17:30')).toBeTruthy();
     expect(sent).toEqual({
       title: 'Demo',
@@ -317,7 +337,7 @@ describe('tasks', () => {
     api.routes['GET /tasks'] = () => items(edited);
     await user.clear(title);
     await user.type(title, 'Ensayar demo');
-    await user.clear(dialog.getByLabelText(/Vencimiento/));
+    await user.click(dialog.getByRole('button', { name: 'Quitar vencimiento' }));
     await user.click(dialog.getByRole('button', { name: 'Guardar cambios' }));
 
     await taskItem('Ensayar demo');
@@ -445,6 +465,21 @@ describe('tasks', () => {
     expect(searches).toEqual(['pre', 'rev']);
     expect(screen.queryByText('Preparar demo')).toBeNull();
     expect(screen.getByText('Revisar contrato')).toBeTruthy();
+  });
+
+  it('requests due order from the sort menu', async () => {
+    const { api, user } = await openWorkspace({});
+    await taskItem('Preparar demo');
+    let sort: string | null = null;
+    api.routes['GET /tasks'] = ({ query }) => {
+      sort = query.get('sort');
+      return items(review, demo);
+    };
+    screen.getByLabelText('Ordenar').focus();
+    await user.keyboard('{Enter}');
+    await screen.findByText('Próximas a vencer');
+    await user.keyboard('{End}{Enter}');
+    await waitFor(() => expect(sort).toBe('due'));
   });
 
   it('goes back to the first page without filters to show a new task', async () => {
