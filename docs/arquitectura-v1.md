@@ -19,7 +19,7 @@ flowchart TB
     Worker -->|Lectura y escritura| Metrics[("PostgreSQL · analítica")]
 ```
 
-Vista local. Las flechas continuas indican solicitudes o accesos a datos; las discontinuas, eventos asíncronos. Las respuestas vuelven por la misma conexión. Nginx también entrega los archivos estáticos. Los dos almacenes son bases separadas en una instancia local, con credenciales y migraciones propias.
+Vista local. Las flechas continuas indican solicitudes o accesos a datos; las discontinuas, eventos asíncronos. Las respuestas vuelven por la misma conexión. Nginx también entrega los archivos estáticos. Cada almacén es un PostgreSQL propio, con su red, credenciales y migraciones.
 
 ### A. API de tareas
 
@@ -139,8 +139,8 @@ Fuentes de versiones: [npm](https://www.npmjs.com/), [PyPI](https://pypi.org/), 
 
 ## Operación y calidad
 
-- **Local:** `docker compose up --build` deberá levantar cinco contenedores permanentes: web con Nginx, API, worker, PostgreSQL y RabbitMQ. Solo Nginx publicará un puerto por defecto. RabbitMQ Management se reservará para diagnóstico local.
-- **Linux y seguridad:** proxy inverso en Nginx, usuarios sin privilegios, permisos mínimos, secretos fuera de Git, configuración validada al inicio, migraciones automáticas y volúmenes persistentes. Bash y Make facilitarán comprobaciones opcionales.
+- **Local:** `docker compose up --build` deberá levantar seis contenedores permanentes: web con Nginx, API, worker, RabbitMQ y un PostgreSQL por servicio. Tres más se ejecutan una vez: credenciales y migraciones de cada base. Solo Nginx publicará un puerto por defecto. RabbitMQ Management se reservará para diagnóstico local.
+- **Linux y seguridad:** proxy inverso en Nginx, usuarios sin privilegios, permisos mínimos, secretos fuera de Git, configuración validada al inicio, migraciones automáticas y datos persistentes en `.volumes/`. Bash y Make facilitarán comprobaciones opcionales.
 - **Repositorio:** Git, Conventional Commits y EditorConfig. Markdown y Mermaid documentarán la arquitectura; las decisiones posteriores con impacto en los contratos se registrarán mediante ADR.
 - **CI:** GitHub Actions ejecutará lint, formato, tipos, pruebas y compilación. Jest cubrirá reglas de negocio y propiedad de tareas; pytest, duplicados y eventos desordenados; Vitest, estados de la interfaz; Playwright, el flujo desde el acceso hasta el reporte.
 - **Prueba de recuperación:** detener el worker, completar tareas, reiniciarlo y verificar que las métricas convergen sin duplicados. Repetir con RabbitMQ detenido para comprobar la recuperación desde la outbox.

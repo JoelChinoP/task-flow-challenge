@@ -42,9 +42,9 @@ flowchart TB
 | Nginx, archivos estáticos | S3 privado + CloudFront con Origin Access Control | Las cabeceras de seguridad pasan a una *response headers policy*. |
 | Nginx, proxy y límite de `/auth` | CloudFront + ALB; regla de tasa en WAF | `/api/*` sin caché, reenviando `Authorization`. |
 | Contenedores `api` y `worker` | Servicios ECS Fargate, imágenes en ECR | Mismas imágenes; cambian los secretos y direcciones. |
-| Un PostgreSQL con dos bases | Dos instancias RDS | El aislamiento por rol pasa a ser también de red. |
+| Dos PostgreSQL, `tasks-db` y `analytics-db` | Dos instancias RDS | Mismo aislamiento por red. El servicio pasa a usar un rol sin privilegios de administrador. |
 | RabbitMQ con definiciones | Amazon MQ, clúster en varias zonas | La topología se carga como paso de despliegue. |
-| Volúmenes de `setup` | Secrets Manager | Credenciales con rotación y auditoría. |
+| Secretos en `.volumes/secrets` | Secrets Manager | Credenciales con rotación y auditoría. |
 
 ECS en vez de EKS: son dos servicios y no justifican operar Kubernetes. Amazon MQ en vez de SQS/SNS: conserva el protocolo y el código probados en local, a cambio de un coste fijo de broker.
 
@@ -96,14 +96,14 @@ No hay claves de acceso de larga duración: el pipeline asume `deploy` mediante 
 
 ## Secretos y configuración
 
-ECS inyecta `DATABASE_URL`, `AMQP_URL` y `JWT_SECRET` desde Secrets Manager como variables de entorno. Los servicios ya las aceptan así, además de la variante `_FILE` de Compose; no hay que cambiar código. Los usuarios de base de datos y del broker son los mismos roles restringidos que en local. Tras rotar un secreto se fuerza un nuevo despliegue del servicio. Rotar `JWT_SECRET` cierra las sesiones abiertas.
+ECS inyecta `DATABASE_URL`, `AMQP_URL` y `JWT_SECRET` desde Secrets Manager como variables de entorno. Los servicios ya las aceptan así, además de la variante `_FILE` de Compose; no hay que cambiar código. Los usuarios del broker son los mismos que en local. Los de base de datos deben ser roles sin privilegios de administrador, dueños solo de su base. Tras rotar un secreto se fuerza un nuevo despliegue del servicio. Rotar `JWT_SECRET` cierra las sesiones abiertas.
 
 ## Secuencia de despliegue
 
 1. **Base:** red, grupos de seguridad, ECR, secretos, RDS, Amazon MQ, ALB, S3 y CloudFront.
-2. **Bases y topología:** crear los roles de `infrastructure/postgres` y cargar `infrastructure/rabbitmq/definitions.template.json` en el broker. Los servicios no tienen permiso para crear colas. La API de administración del broker necesita un grupo de seguridad temporal, porque los permanentes solo abren 5671.
+2. **Bases y topología:** crear en cada RDS el rol del servicio y cargar `infrastructure/rabbitmq/definitions.template.json` en el broker. Los servicios no tienen permiso para crear colas. La API de administración del broker necesita un grupo de seguridad temporal, porque los permanentes solo abren 5671.
 3. **Imágenes:** el pipeline prueba, construye, analiza y publica con la etiqueta del commit. Las etiquetas de ECR son inmutables.
-4. **Migraciones:** tarea ECS puntual por servicio, antes de actualizarlo. En local las aplica cada contenedor al arrancar; con varias réplicas conviene un único ejecutor.
+4. **Migraciones:** tarea ECS puntual por servicio, antes de actualizarlo. Es el mismo paso que `api-migrate` y `worker-migrate` en Compose, con la misma imagen y otro comando.
 5. **Worker y después API:** el consumidor se actualiza primero para que entienda cualquier evento nuevo. Despliegue gradual con *circuit breaker* y vuelta atrás automática.
 6. **Web:** subir los archivos con hash, después `index.html`, e invalidar solo `index.html`.
 7. **Comprobación:** salud del ALB y recorrido real de alta, tarea y reporte.

@@ -32,7 +32,17 @@ Si el 8080 está ocupado: `WEB_PORT=9090 docker compose up --build`.
 |---|---|
 | ![Calendario para elegir el vencimiento](docs/images/calendar.png) | ![Detalle de una tarea](docs/images/detail.png) |
 
-`docker compose down` detiene todo y conserva los datos. Con `-v` borra también cuentas, tareas y credenciales locales.
+No hace falta un `.env`: las contraseñas se generan en el primer arranque. Todo el estado local queda en `.volumes/`, fuera de Git:
+
+```text
+.volumes/
+├── postgres/tasks       # base de la API
+├── postgres/analytics   # base del worker
+├── rabbitmq
+└── secrets              # una carpeta por servicio
+```
+
+`docker compose down` detiene todo y conserva los datos. Para empezar de cero, detén el proyecto y borra `.volumes` entera con `sudo`, porque sus archivos pertenecen a los usuarios de los contenedores. En Windows, clona el repositorio dentro de WSL 2: PostgreSQL no puede usar carpetas de Windows.
 
 ## Arquitectura
 
@@ -76,50 +86,49 @@ La entrega es **al menos una vez**. El worker descarta eventos repetidos por su 
 
 ## Seguridad, Linux y Nginx
 
-- **Secretos:** no hay ninguno en el repositorio. En el primer arranque, [`init-secrets.sh`](infrastructure/setup/init-secrets.sh) genera valores aleatorios y entrega a cada servicio solo los suyos, en un volumen propio con permisos `0400` y el UID de ese servicio.
+- **Secretos:** no hay ninguno en el repositorio. En el primer arranque, [`init-secrets.sh`](infrastructure/setup/init-secrets.sh) genera valores aleatorios y entrega a cada servicio solo los suyos, en una carpeta propia con permisos `0400` y el UID de ese servicio.
+- **Imágenes:** API y worker usan *distroless*: sin shell ni gestor de paquetes. La web usa Nginx sobre Alpine.
 - **Contenedores:** API, worker y web corren sin root, con el sistema de archivos en solo lectura, sin *capabilities* y con `no-new-privileges`.
 - **Red:** solo la web publica un puerto. No comparte red con las bases de datos ni con RabbitMQ, y esa red interna no sale a Internet.
-- **PostgreSQL y RabbitMQ:** cada servicio tiene un rol que no puede conectarse a la base ajena. La API solo publica y el worker solo consume; ninguno puede crear colas.
+- **Bases de datos:** un PostgreSQL por servicio, en redes separadas: el worker ni siquiera resuelve el nombre de la base de tareas. Docker crea cada base; Prisma y Alembic crean las tablas en un paso previo al arranque.
+- **RabbitMQ:** la API solo publica y el worker solo consume; ninguno puede crear colas.
 - **Nginx** ([configuración](infrastructure/nginx/nginx.conf)): sirve la web, reenvía `/api`, limita la frecuencia de `/auth` y aplica una CSP estricta.
 - **Cuentas:** contraseñas con Argon2id y JWT de una hora con algoritmo, emisor y audiencia fijos. Una tarea ajena responde `404`, igual que una inexistente.
 
 Para comprobarlo:
 
 ```bash
-docker compose exec api id                      # uid=1000
-docker compose exec api ls -ln /run/taskflow    # -r-------- 1000
-docker compose exec web wget -T2 postgres:5432  # bad address
+docker compose exec api sh                      # no existe: la imagen no tiene shell
+sudo ls -ln .volumes/secrets/api                # -r-------- 1000
+docker compose exec web wget -T2 tasks-db:5432  # bad address
 ```
 
 ## Pruebas
 
-Con el proyecto en marcha, este script de Bash comprueba tareas, cifras del reporte y aislamiento entre dos cuentas:
+Un comando por comprobación, desde la raíz. Hacen falta Node 26, pnpm 12 y uv; `pnpm install` prepara el resto.
 
-```bash
-scripts/smoke.sh
-scripts/smoke.sh --recovery   # además detiene el worker y RabbitMQ, y verifica que las métricas se recuperan
-```
+| Comando | Qué comprueba |
+|---|---|
+| `pnpm lint` | oxlint en API y web, Ruff en el worker |
+| `pnpm format:check` | Formato de los tres servicios |
+| `pnpm typecheck` | Tipos de API y web |
+| `pnpm test:api` | Jest: reglas, propiedad, outbox y errores |
+| `pnpm test:web` | Vitest: estados de la interfaz |
+| `pnpm test:worker` | pytest: eventos, duplicados y gRPC |
+| `pnpm test:integration` | API y worker contra un PostgreSQL desechable, que se crea y se borra solo |
+| `pnpm coverage` | Cobertura de los tres, integración incluida. También `coverage:api`, `coverage:web` y `coverage:worker` |
 
-El recorrido de navegador necesita `playwright-cli` 0.1.21 y Chromium. Cubre registro, creación, calendario, detalle, orden, reporte, borrado y errores de red:
+Con el proyecto en marcha:
 
-```bash
-scripts/e2e.sh
-```
+| Comando | Qué comprueba |
+|---|---|
+| `pnpm test:smoke` | Tareas, cifras del reporte y aislamiento entre dos cuentas |
+| `pnpm test:recovery` | Lo anterior, y además detiene el worker y RabbitMQ y verifica que las métricas se recuperan |
+| `pnpm test:e2e` | Recorrido en Chromium. Necesita `playwright-cli` 0.1.21 |
 
-[GitHub Actions](.github/workflows/ci.yml) está configurado para ejecutar estas comprobaciones, las de cada servicio y las de Terraform en cada cambio.
+Los de humo y recuperación solo usan Bash y Docker: `scripts/smoke.sh` funciona sin Node.
 
-Las pruebas de cada servicio necesitan sus herramientas locales:
-
-```bash
-pnpm install                       # Node 26 y pnpm 12
-pnpm --filter @taskflow/api test   # Jest: reglas, propiedad, outbox y errores
-pnpm --filter @taskflow/web test   # Vitest: estados de la interfaz
-
-cd services/worker                 # uv
-scripts/generate_protos.sh && uv run pytest
-```
-
-Las de integración requieren un PostgreSQL vacío en `TEST_DATABASE_URL`; sin esa variable, pytest las omite. En la API se ejecutan con `test:integration`, tras aplicar las migraciones, y demuestran que un fallo al guardar el evento revierte la tarea.
+[GitHub Actions](.github/workflows/ci.yml) está configurado para ejecutar estas comprobaciones y las de Terraform en cada cambio.
 
 ## Observabilidad
 
@@ -131,6 +140,7 @@ Las de integración requieren un PostgreSQL vacío en `TEST_DATABASE_URL`; sin e
 - Si PostgreSQL cae más de unos 35 segundos mientras llegan eventos, estos pasan a la cola de fallidos (`analytics.tasks.dlq`) y las métricas de esas tareas quedan atrasadas hasta reenviarlos a mano. Las tareas no se pierden.
 - La búsqueda distingue acentos: «diseno» no encuentra «diseño».
 - El entorno local usa HTTP, por eso solo escucha en `127.0.0.1`. En producción, TLS termina en CloudFront y el balanceador.
+- En local, cada servicio es administrador de su propio PostgreSQL, porque la imagen oficial crea así su usuario. En AWS debe usar un rol sin privilegios.
 - El JWT no se puede revocar antes de que caduque.
 
 ## Con una semana más
