@@ -1,6 +1,6 @@
 # Despliegue en AWS
 
-Documento técnico de infraestructura. Describe cómo llevar TaskFlow a producción; **no se ha desplegado nada**. El enunciado admite este formato como alternativa a Terraform o CloudFormation.
+Documento técnico de infraestructura. Describe cómo llevar TaskFlow a producción; **no se ha desplegado nada**. El enunciado admite este formato como alternativa a Terraform o CloudFormation. La red y los grupos de seguridad están además en [Terraform](../infrastructure/terraform/README.md).
 
 [Arquitectura v1](arquitectura-v1.md) · [README](../README.md)
 
@@ -75,7 +75,7 @@ Cada servicio tiene dos roles: el de **ejecución**, que usa ECS para arrancar l
 | `api-execution` | Descargar su repositorio de ECR, escribir en su grupo de logs, leer solo los secretos `taskflow/api/*` |
 | `worker-execution` | Lo mismo, limitado a su repositorio, sus logs y `taskflow/worker/*` |
 | `api-task`, `worker-task` | Ninguno: el código no llama a servicios de AWS |
-| `deploy` (GitHub Actions por OIDC) | Publicar en los dos repositorios de ECR, actualizar los dos servicios, `iam:PassRole` restringido a los cuatro roles anteriores, escribir en el bucket web e invalidar su distribución |
+| `deploy` (GitHub Actions por OIDC) | Publicar en los dos repositorios de ECR, registrar definiciones de tarea, ejecutar y consultar las tareas de migración, actualizar los dos servicios, `iam:PassRole` restringido a los cuatro roles anteriores, escribir en el bucket web e invalidar su distribución |
 
 Ejemplo de la política de secretos de la API:
 
@@ -101,7 +101,7 @@ ECS inyecta `DATABASE_URL`, `AMQP_URL` y `JWT_SECRET` desde Secrets Manager como
 ## Secuencia de despliegue
 
 1. **Base:** red, grupos de seguridad, ECR, secretos, RDS, Amazon MQ, ALB, S3 y CloudFront.
-2. **Bases y topología:** crear los roles de `infrastructure/postgres` y cargar `infrastructure/rabbitmq/definitions.template.json` en el broker. Los servicios no tienen permiso para crear colas.
+2. **Bases y topología:** crear los roles de `infrastructure/postgres` y cargar `infrastructure/rabbitmq/definitions.template.json` en el broker. Los servicios no tienen permiso para crear colas. La API de administración del broker necesita un grupo de seguridad temporal, porque los permanentes solo abren 5671.
 3. **Imágenes:** el pipeline prueba, construye, analiza y publica con la etiqueta del commit. Las etiquetas de ECR son inmutables.
 4. **Migraciones:** tarea ECS puntual por servicio, antes de actualizarlo. En local las aplica cada contenedor al arrancar; con varias réplicas conviene un único ejecutor.
 5. **Worker y después API:** el consumidor se actualiza primero para que entienda cualquier evento nuevo. Despliegue gradual con *circuit breaker* y vuelta atrás automática.
@@ -146,4 +146,4 @@ RDS conserva copias automáticas durante 7 días. Objetivos iniciales, pendiente
 
 - Confirmar en la región elegida qué versiones de PostgreSQL y RabbitMQ ofrecen RDS y Amazon MQ. Las de Compose no están garantizadas. PostgreSQL debe ser 18 o posterior, porque la API usa `uuidv7()`.
 - Estimar el coste con AWS Pricing Calculator. Lo fijo es Amazon MQ, RDS Multi-AZ y los *endpoints* de VPC; para un entorno de pruebas bastan un broker de un nodo y RDS en una zona.
-- Escribir en Terraform lo descrito aquí, con estado remoto en S3 cifrado y con bloqueo.
+- Completar en Terraform lo descrito aquí (hoy solo está la red), con estado remoto en S3 cifrado y con bloqueo.

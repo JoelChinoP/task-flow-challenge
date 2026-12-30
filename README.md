@@ -2,6 +2,8 @@
 
 Gestor de tareas distribuido con autenticación JWT y reportes por usuario. Una API en TypeScript gestiona las tareas y publica eventos; un worker en Python los convierte en métricas; una web en Svelte consume la API.
 
+![Lista de tareas con filtros, vencimientos y reporte de progreso](docs/images/workspace.png)
+
 ## Arranque
 
 Requisitos: Docker Engine 25 o posterior, con Compose v2, y el puerto 8080 libre. No hace falta instalar nada más ni crear un `.env`.
@@ -18,7 +20,17 @@ docker compose up --build
 
 Si el 8080 está ocupado: `WEB_PORT=9090 docker compose up --build`.
 
-**Demostración:** crea una cuenta, añade tareas, completa alguna y pulsa «Generar reporte». Las métricas llegan por eventos, así que pueden tardar un par de segundos en reflejar el último cambio.
+## Demostración en tres minutos
+
+1. Crea una cuenta y añade dos o tres tareas, alguna con vencimiento.
+2. Completa una y pulsa «Generar reporte». Las métricas llegan por eventos, así que pueden tardar un par de segundos en reflejar el último cambio.
+3. Detén el worker con `docker compose stop worker` y completa otra tarea: la lista sigue funcionando y el reporte avisa de que no está disponible.
+4. Mira el evento en espera con `scripts/metrics.sh`.
+5. Arranca el worker con `docker compose start worker` y actualiza el reporte: las cifras se recuperan sin duplicados.
+
+| Calendario | Detalle |
+|---|---|
+| ![Calendario para elegir el vencimiento](docs/images/calendar.png) | ![Detalle de una tarea](docs/images/detail.png) |
 
 `docker compose down` detiene todo y conserva los datos. Con `-v` borra también cuentas, tareas y credenciales locales.
 
@@ -88,6 +100,14 @@ scripts/smoke.sh
 scripts/smoke.sh --recovery   # además detiene el worker y RabbitMQ, y verifica que las métricas se recuperan
 ```
 
+El recorrido de navegador necesita `playwright-cli` 0.1.21 y Chromium. Cubre registro, creación, calendario, detalle, orden, reporte, borrado y errores de red:
+
+```bash
+scripts/e2e.sh
+```
+
+[GitHub Actions](.github/workflows/ci.yml) está configurado para ejecutar estas comprobaciones, las de cada servicio y las de Terraform en cada cambio.
+
 Las pruebas de cada servicio necesitan sus herramientas locales:
 
 ```bash
@@ -101,6 +121,11 @@ scripts/generate_protos.sh && uv run pytest
 
 Las de integración requieren un PostgreSQL vacío en `TEST_DATABASE_URL`; sin esa variable, pytest las omite. En la API se ejecutan con `test:integration`, tras aplicar las migraciones, y demuestran que un fallo al guardar el evento revierte la tarea.
 
+## Observabilidad
+
+- **Registros:** la API y Nginx escriben JSON. Nginx anota ruta, estado y duración, pero nunca los parámetros, porque una búsqueda puede contener datos privados.
+- **Eventos acumulados:** `scripts/metrics.sh` muestra los pendientes en la outbox, la antigüedad del primero y la profundidad de cada cola, incluida la DLQ.
+
 ## Límites conocidos
 
 - Si PostgreSQL cae más de unos 35 segundos mientras llegan eventos, estos pasan a la cola de fallidos (`analytics.tasks.dlq`) y las métricas de esas tareas quedan atrasadas hasta reenviarlos a mano. Las tareas no se pierden.
@@ -111,7 +136,6 @@ Las de integración requieren un PostgreSQL vacío en `TEST_DATABASE_URL`; sin e
 ## Con una semana más
 
 1. **Recuperar métricas sin intervención:** reenvío de la DLQ y reconstrucción de la proyección desde las tareas.
-2. **CI en GitHub Actions** con las comprobaciones actuales, el script de humo y pruebas de navegador.
-3. **Terraform** de lo descrito en el documento de AWS.
-4. **Observabilidad:** trazas desde la petición hasta el evento, y métricas de antigüedad de la outbox y profundidad de la DLQ.
-5. **Refresco y revocación de sesiones**, y pruebas de carga para decidir si separar el consumidor del servidor gRPC.
+2. **Terraform del resto de AWS:** hoy cubre [la red y sus reglas de acceso](infrastructure/terraform/README.md); faltan cómputo, datos, CDN e IAM.
+3. **Observabilidad:** trazas desde la petición hasta el evento, y alertas sobre la outbox y la DLQ.
+4. **Refresco y revocación de sesiones**, y pruebas de carga para decidir si separar el consumidor del servidor gRPC.

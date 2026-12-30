@@ -1,6 +1,6 @@
 # TaskFlow Architect — Arquitectura v1
 
-**Fecha de referencia:** 29 de diciembre de 2026 · **Estado:** implementada. CI y Terraform quedan fuera de esta entrega.
+**Fecha de referencia:** 29 de diciembre de 2026 · **Estado:** implementada. Terraform cubre solo la red de AWS; nada está desplegado.
 
 [README](../README.md) · [Requisitos originales](reto-tecnico.md)
 
@@ -164,7 +164,7 @@ CloudFront distribuye la web desde S3 y envía `/api/*` al balanceador sin almac
 
 Cada servicio tiene un rol IAM de mínimo privilegio y obtiene sus secretos desde Secrets Manager. CloudWatch centraliza logs y alertas de errores, antigüedad de mensajes y profundidad de la DLQ.
 
-Terraform describirá la infraestructura sin desplegar recursos de pago. Antes de un despliegue real se deberán confirmar las versiones disponibles en RDS y Amazon MQ en la región elegida. Las versiones locales no garantizan disponibilidad en AWS.
+[Terraform](../infrastructure/terraform/README.md) describe la red y sus reglas de acceso, sin desplegar recursos de pago; el resto está en el [documento técnico](despliegue-aws.md). Antes de un despliegue real se deberán confirmar las versiones disponibles en RDS y Amazon MQ en la región elegida. Las versiones locales no garantizan disponibilidad en AWS.
 
 ## Con una semana adicional
 
