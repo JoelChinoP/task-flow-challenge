@@ -387,46 +387,6 @@ async function main() {
     x: 0.7, y: 6.78, w: 11.95, h: 0.35, fontSize: 13, color: C.muted, valign: "middle",
   });
 
-  // 13. Limits and next steps
-  slide = page(
-    "Límites y siguientes pasos",
-    "Lo que la entrega no hace hoy y lo que se haría con una semana más",
-    "Los límites están documentados en el README. Ninguno afecta a los requisitos del enunciado.",
-  );
-  const column = (title, items, x) => {
-    label(slide, title, x, 2.05);
-    text(slide, items.map((value) => ({ text: value, options: { bullet: { indent: 16 }, breakLine: true, paraSpaceAfter: 9 } })), {
-      x, y: 2.45, w: 5.75, h: 2.6, fontSize: 15, valign: "top",
-    });
-  };
-  column("LÍMITES CONOCIDOS", [
-    "Una caída larga de PostgreSQL exige reenviar a mano la cola de fallidos",
-    "La búsqueda distingue acentos",
-    "El JWT no se puede revocar antes de caducar",
-    "Terraform cubre la red, no el resto de AWS",
-  ], 0.7);
-  column("CON UNA SEMANA MÁS", [
-    "Reenvío automático de la cola de fallidos",
-    "Terraform de cómputo, datos, CDN e IAM",
-    "OpenTelemetry sobre el identificador de traza actual",
-    "Refresco y revocación de sesiones",
-    "Pruebas de carga",
-  ], 6.9);
-
-  label(slide, "PARA COMPROBARLO", 0.7, 5.25);
-  [
-    ["docker compose up --build", "Levantar todo el sistema"],
-    ["scripts/smoke.sh --recovery", "Detener servicios y ver que se recupera"],
-    ["docker compose logs | grep <traceId>", "Seguir una petición por los tres servicios"],
-  ].forEach(([command, value], index) => {
-    const x = 0.7 + index * 4.05;
-    slide.addText(command, {
-      shape: S.roundRect, rectRadius: 0.05, x, y: 5.65, w: 3.85, h: 0.56, fontFace: "Noto Sans Mono", fontSize: 12,
-      align: "center", valign: "middle", margin: 0.05, color: C.white, fill: { color: C.pine }, line: { color: C.pine },
-    });
-    text(slide, value, { x, y: 6.27, w: 3.85, h: 0.4, fontSize: 12.5, color: C.muted, align: "center", valign: "middle" });
-  });
-
   await deck.writeFile({ fileName: output });
   console.log(output);
 }
