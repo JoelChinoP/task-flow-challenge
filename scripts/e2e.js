@@ -45,7 +45,7 @@ async (page) => {
     let seen = '';
     for (let attempt = 0; attempt < 30; attempt++) {
       await report.getByRole('button', { name: /^(Generar|Actualizar) reporte$/ }).click();
-      await visible(report.getByText('Generado el'));
+      await visible(report.getByText('Completadas'));
       seen = `${await figure('Completadas')}/${await figure('Pendientes')}`;
       if (seen === `${completed}/${pending}`) return;
       await page.waitForTimeout(1000);
@@ -58,7 +58,7 @@ async (page) => {
     await button('Regístrate').click();
     await submitCredentials(password, 'Crear cuenta');
     await visible(page.getByRole('heading', { name: 'Tus tareas' }));
-    await visible(page.getByText('Aún no tienes tareas. Crea la primera.'));
+    await visible(page.getByText('Aún no tienes tareas.'));
   });
 
   await step('failed creation keeps the form', async () => {
@@ -87,7 +87,7 @@ async (page) => {
     await visible(alert('El servicio de reportes no está disponible ahora.'));
     await page.unroute(reportUrl);
     await report.getByRole('button', { name: 'Reintentar' }).click();
-    await visible(report.getByText('Generado el'));
+    await visible(report.getByText('Completadas'));
   });
 
   await step('report counts the pending task', () => reportShows(0, 1));
@@ -101,7 +101,7 @@ async (page) => {
   await step('edit', async () => {
     await button(`Editar «${title}»`).click();
     await dialog.getByLabel('Título').fill(edited);
-    await dialog.getByLabel('Descripción (opcional)').fill('Con métricas');
+    await dialog.getByLabel('Descripción').fill('Con métricas');
     await button('Guardar cambios').click();
     await visible(button(`Editar «${edited}»`));
     await page.reload();
@@ -115,7 +115,7 @@ async (page) => {
     const calendar = page.getByRole('dialog', { name: 'Calendario de vencimiento' });
     await calendar.getByText('15', { exact: true }).click();
     await gone(calendar);
-    const day = await page.getByLabel('Vencimiento (opcional)').inputValue();
+    const day = await page.getByLabel('Vencimiento', { exact: true }).inputValue();
     const time = await page.getByLabel('Hora de vencimiento').inputValue();
     if (!day.endsWith('-15') || time !== '18:00') throw new Error(`got ${day} ${time}`);
     await button('Guardar cambios').click();
@@ -144,7 +144,7 @@ async (page) => {
     await button(`Eliminar «${edited}»`).click();
     await button('Eliminar tarea').click();
     await gone(button(`Eliminar «${edited}»`));
-    await visible(page.getByText('Aún no tienes tareas. Crea la primera.'));
+    await visible(page.getByText('Aún no tienes tareas.'));
     await reportShows(0, 0);
   });
 

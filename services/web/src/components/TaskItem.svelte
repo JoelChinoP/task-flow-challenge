@@ -22,7 +22,6 @@
 
   const completed = $derived(task.status === 'COMPLETED');
   const action = $derived(completed ? 'Reabrir' : 'Completar');
-  const date = $derived(task.completedAt ?? task.createdAt);
   const due = $derived(task.dueAt === null || completed ? null : describeDueDate(task.dueAt, now));
   /** Seconds from creation to completion: what the report averages. */
   const resolution = $derived(
@@ -94,15 +93,13 @@
             {due.text}
           </span>
         {:else}
-          <span class="chip bg-amber-soft text-ink">Pendiente</span>
+          <span>Creada el <time datetime={task.createdAt}>{formatDate(task.createdAt)}</time></span>
         {/if}
-        <span>Creada el <time datetime={date}>{formatDate(date)}</time></span>
       {:else}
         <span class="chip bg-action-soft text-action-dark">
           <Timer size={14} aria-hidden="true" />
           Resuelta en {formatDuration(resolution).toLowerCase()}
         </span>
-        <time datetime={date}>{formatDate(date)}</time>
       {/if}
     </p>
   </div>

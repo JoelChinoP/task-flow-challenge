@@ -30,7 +30,7 @@
 >
   <h2 class="mb-2 text-xl font-bold" id="delete-heading">¿Eliminar esta tarea?</h2>
   <p class="mb-6 wrap-anywhere" id="delete-description">
-    «{task?.title}» desaparecerá de tu lista y de tus métricas. No podrás recuperarla.
+    «{task?.title}» se eliminará definitivamente.
   </p>
   <div class="flex flex-wrap justify-end gap-3">
     <button

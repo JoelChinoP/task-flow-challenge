@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatDuration, formatPreciseDate } from '../lib/format';
+  import { formatDuration } from '../lib/format';
   import { describeError } from '../lib/messages';
   import type { ReportState } from '../state/report.svelte';
 
@@ -49,14 +49,14 @@
           <strong class="block text-4xl tracking-tight text-white tabular-nums">
             {Math.round(completedShare)} %
           </strong>
-          completado de {total} {total === 1 ? 'tarea' : 'tareas'}
+          completado
         </p>
       </div>
       <dl class="grid grid-cols-2 gap-x-4 gap-y-5">
         <div class="col-span-2">
-          <dt class="text-pine-soft">Tiempo medio de resolución</dt>
+          <dt class="text-pine-soft">Tiempo medio</dt>
           {#if current.averageResolutionSeconds === null}
-            <dd class="mt-1 text-2xl font-bold">Sin tareas completadas</dd>
+            <dd class="mt-1 text-2xl font-bold">Sin datos</dd>
           {:else}
             <dd class="mt-1 text-3xl font-bold tracking-tight tabular-nums">
               {formatDuration(current.averageResolutionSeconds)}
@@ -78,14 +78,6 @@
           <dd class="text-3xl font-bold tabular-nums">{current.pendingTasks}</dd>
         </div>
       </dl>
-      <p class="mt-5 text-sm text-pine-soft">
-        Generado el
-        <time datetime={current.generatedAt}>{formatPreciseDate(current.generatedAt)}</time>
-      </p>
-    {:else if !report.error}
-      <p class="text-xl leading-snug">
-        Consulta cuántas tareas llevas completadas y cuánto tardas en resolverlas.
-      </p>
     {/if}
   </div>
 
@@ -93,7 +85,7 @@
     {#if report.error}
       <p class="message message-error mt-4 text-ink">
         {describeError(report.error)}
-        {#if report.current}Se muestra el último reporte recibido.{/if}
+        {#if report.current}Estos datos son los últimos recibidos.{/if}
       </p>
     {/if}
   </div>
@@ -106,9 +98,4 @@
   >
     {action}
   </button>
-  <p class="mt-3 text-sm text-pine-soft">
-    {report.current
-      ? 'Se actualiza solo, unos segundos después de cada cambio.'
-      : 'Después se actualizará solo con cada cambio.'}
-  </p>
 </section>

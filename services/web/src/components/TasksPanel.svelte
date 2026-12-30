@@ -24,34 +24,28 @@
       value: 'ALL',
       label: 'Todas',
       count: 'all',
-      empty: 'Aún no tienes tareas. Crea la primera.',
+      empty: 'Aún no tienes tareas.',
     },
     {
       value: 'PENDING',
       label: 'Pendientes',
       count: 'pending',
-      empty: 'No te queda ninguna tarea pendiente.',
+      empty: 'Nada pendiente.',
     },
-    { value: 'OVERDUE', label: 'Vencidas', count: 'overdue', empty: 'No tienes tareas vencidas.' },
+    { value: 'OVERDUE', label: 'Vencidas', count: 'overdue', empty: 'Nada vencido.' },
     {
       value: 'COMPLETED',
       label: 'Completadas',
       count: 'completed',
-      empty: 'Todavía no has completado ninguna tarea.',
+      empty: 'Nada completado.',
     },
   ];
 
   const SEARCH_DELAY_MS = 300;
 
-  const summary = $derived.by(() => {
-    const { all, pending } = tasks.counts;
-    if (tasks.status !== 'ready' || all === 0) return 'Organiza lo que tienes por hacer.';
-    if (pending === 0) return 'Todo al día. No te queda nada pendiente.';
-    return `Te ${pending === 1 ? 'queda' : 'quedan'} ${pending} de ${all} por resolver.`;
-  });
   const empty = $derived(
     tasks.query.search
-      ? `Ninguna tarea contiene «${tasks.query.search}» con este filtro.`
+      ? `Sin resultados para «${tasks.query.search}».`
       : FILTERS.find(({ value }) => value === tasks.query.filter)?.empty,
   );
   const motion = $derived({ duration: tasks.animated && !prefersReducedMotion.current ? 220 : 0 });
@@ -128,17 +122,14 @@
 
 <section class="desk:flex desk:h-full desk:flex-col" aria-labelledby="tasks-heading">
   <div class="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-3">
-    <div class="desk:flex desk:flex-wrap desk:items-baseline desk:gap-x-4">
-      <h2
-        class="text-2xl font-bold tracking-tight sm:text-4xl"
-        id="tasks-heading"
-        tabindex="-1"
-        bind:this={heading}
-      >
-        Tus tareas
-      </h2>
-      <p class="mt-1 text-sm text-muted desk:mt-0">{summary}</p>
-    </div>
+    <h2
+      class="text-2xl font-bold tracking-tight sm:text-4xl"
+      id="tasks-heading"
+      tabindex="-1"
+      bind:this={heading}
+    >
+      Tus tareas
+    </h2>
     <button
       class="btn btn-primary max-sm:px-3"
       type="button"
@@ -307,8 +298,8 @@
       </ul>
     {/if}
   </div>
-  <!-- Always there in the layout without scroll, so that the room for rows does not change. -->
-  <div class={tasks.pages === 1 ? 'hidden desk:block' : ''}>
+  <!-- Keeps its place in the layout without scroll, so that the room for rows does not change. -->
+  <div class={tasks.pages === 1 ? 'hidden desk:invisible desk:block' : ''}>
     <Pagination page={tasks.query.page} pages={tasks.pages} onchange={goTo} />
   </div>
 

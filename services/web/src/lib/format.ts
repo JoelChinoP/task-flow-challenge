@@ -21,17 +21,13 @@ export function formatDuration(seconds: number): string {
 }
 
 const shortDate = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' });
-const preciseDate = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'medium' });
 
 export const formatDate = (iso: string) => shortDate.format(new Date(iso));
-export const formatPreciseDate = (iso: string) => preciseDate.format(new Date(iso));
 
 const longDate = new Intl.DateTimeFormat('es', { dateStyle: 'medium' });
 const time = new Intl.DateTimeFormat('es', { timeStyle: 'short' });
 
 /** Due dates are instants: they are written and read in the time zone of this device. */
-export const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
 export function describeDueDate(dueAt: string, now: Date) {
   const due = new Date(dueAt);
   const overdue = due < now;

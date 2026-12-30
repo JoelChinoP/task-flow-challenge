@@ -269,7 +269,7 @@ describe('tasks', () => {
     const { user } = await openWorkspace({});
     await taskItem('Preparar demo');
     await typeNewTask(user, 'Reunión');
-    const date = screen.getByLabelText<HTMLInputElement>('Vencimiento (opcional)');
+    const date = screen.getByLabelText<HTMLInputElement>('Vencimiento');
     await user.type(date, '2027-02-10');
     await user.click(button('Abrir calendario'));
     const calendar = within(screen.getByRole('dialog', { name: 'Calendario de vencimiento' }));
@@ -540,7 +540,7 @@ describe('report', () => {
         json(report({ completedTasks: 0, averageResolutionSeconds: null })),
     });
     await user.click(button('Generar reporte'));
-    expect(await screen.findByText('Sin tareas completadas')).toBeTruthy();
+    expect(await screen.findByText('Sin datos')).toBeTruthy();
   });
 
   it('keeps the last report and the tasks when a refresh fails, then retries', async () => {

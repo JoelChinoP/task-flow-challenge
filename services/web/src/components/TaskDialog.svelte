@@ -3,7 +3,7 @@
   import CalendarDays from '@lucide/svelte/icons/calendar-days';
   import DueCalendar from './DueCalendar.svelte';
   import type { Task, TaskDetails } from '../api/types';
-  import { fromLocalInput, TIME_ZONE, toLocalInput } from '../lib/format';
+  import { fromLocalInput, toLocalInput } from '../lib/format';
   import { describeError, isOutcomeUnknown } from '../lib/messages';
   import type { TasksState } from '../state/tasks.svelte';
 
@@ -98,7 +98,7 @@
       />
     </div>
     <div>
-      <label class="mb-1 block font-semibold" for="task-description">Descripción (opcional)</label>
+      <label class="mb-1 block font-semibold" for="task-description">Descripción</label>
       <textarea
         class="field"
         id="task-description"
@@ -109,7 +109,7 @@
       ></textarea>
     </div>
     <div>
-      <label class="mb-1 block font-semibold" for="task-due">Vencimiento (opcional)</label>
+      <label class="mb-1 block font-semibold" for="task-due">Vencimiento</label>
       <div class="flex flex-wrap gap-2">
         <div class="relative min-w-40 flex-1">
           <input
@@ -120,7 +120,6 @@
             max="2999-12-30"
             readonly={tasks.creating}
             required={!!time}
-            aria-describedby="task-zone"
             bind:value={day}
           />
           <button
@@ -159,7 +158,6 @@
       {#if invalidTime}
         <p role="alert" class="text-danger">Esa hora no existe en tu zona. Elige otra.</p>
       {/if}
-      <p class="mt-1 text-sm text-muted" id="task-zone">Fecha y hora de tu zona: {TIME_ZONE}.</p>
     </div>
     <div role="alert">
       {#if error}<p class="message message-error">{error}</p>{/if}
