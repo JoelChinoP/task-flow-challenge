@@ -95,7 +95,9 @@ request "$LUIS" DELETE "/tasks/$THIRD";       expect 404 "cannot delete a foreig
 [[ $(field traceId) =~ ^[0-9a-f]{32}$ ]] && pass "errors carry a trace id" || fail "errors carry a trace id"
 
 # The id that Nginx gives a request must reach the worker with its event, not one sent by the client.
-TRACE=$(curl -sS --max-time 20 -o /dev/null -D - "$BASE/tasks" -H "Authorization: Bearer $ANA" \
+# Its own account, so that the figures of the others do not change.
+register trace
+TRACE=$(curl -sS --max-time 20 -o /dev/null -D - "$BASE/tasks" -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -H 'X-Request-Id: sent-by-the-client' --data '{"title":"traced"}' |
   tr -d '\r' | sed -n 's/^[Xx]-[Rr]equest-[Ii]d: //p')
 STATUS="" BODY="trace id: $TRACE"
