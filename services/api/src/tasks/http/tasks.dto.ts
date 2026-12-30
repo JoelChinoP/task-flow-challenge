@@ -25,6 +25,12 @@ import {
 const Trimmed = () =>
   Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value));
 
+/**
+ * These validators count UTF-16 units, and the domain counts characters, like PostgreSQL: an
+ * emoji is one character and two units. Here the size is only bounded; the domain is exact.
+ */
+const utf16Units = (characters: number) => characters * 2;
+
 /** `IsOptional` would also accept null, which only makes sense for fields that can be cleared. */
 const IsOmittable = () => ValidateIf((_request, value) => value !== undefined);
 
@@ -41,7 +47,7 @@ class OptionalTaskDetails {
   @Trimmed()
   @IsOptional()
   @IsString()
-  @MaxLength(MAX_DESCRIPTION_LENGTH)
+  @MaxLength(utf16Units(MAX_DESCRIPTION_LENGTH))
   @ApiPropertyOptional({ type: String, nullable: true, maxLength: MAX_DESCRIPTION_LENGTH })
   description?: string | null;
 
@@ -59,7 +65,7 @@ class OptionalTaskDetails {
 export class CreateTaskRequest extends OptionalTaskDetails {
   @Trimmed()
   @IsString()
-  @Length(1, MAX_TITLE_LENGTH)
+  @Length(1, utf16Units(MAX_TITLE_LENGTH))
   @ApiProperty({ example: 'Preparar demo', minLength: 1, maxLength: MAX_TITLE_LENGTH })
   title!: string;
 }
@@ -68,7 +74,7 @@ export class ChangeTaskRequest extends OptionalTaskDetails {
   @Trimmed()
   @IsOmittable()
   @IsString()
-  @Length(1, MAX_TITLE_LENGTH)
+  @Length(1, utf16Units(MAX_TITLE_LENGTH))
   @ApiPropertyOptional({ minLength: 1, maxLength: MAX_TITLE_LENGTH })
   title?: string;
 

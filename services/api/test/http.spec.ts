@@ -197,9 +197,19 @@ describe('HTTP API', () => {
     }
   });
 
+  it('counts an emoji as one character, like the database', async () => {
+    const token = await register('ana@example.com');
+    const title = '🚀'.repeat(200);
+    expect(await request('POST', '/tasks', { title }, token)).toMatchObject({
+      status: 201,
+      body: { title },
+    });
+  });
+
   it.each<[string, Method, string, object | undefined]>([
     ['an empty title', 'POST', '/tasks', { title: '   ' }],
     ['a title that is too long', 'POST', '/tasks', { title: 'x'.repeat(201) }],
+    ['a title with too many emojis', 'POST', '/tasks', { title: '🚀'.repeat(201) }],
     ['a title only the domain rejects', 'POST', '/tasks', { title: 'a\0b' }],
     ['an unknown property', 'POST', '/tasks', { title: 'Demo', ownerId: MISSING_ID }],
     ['an array as body', 'POST', '/tasks', []],
