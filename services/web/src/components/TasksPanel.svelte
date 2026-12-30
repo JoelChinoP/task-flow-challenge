@@ -1,21 +1,21 @@
 <script lang="ts">
-  import TaskSort from './TaskSort.svelte';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
-  import X from '@lucide/svelte/icons/x';
-  import { formatDate } from '../lib/format';
   import Plus from '@lucide/svelte/icons/plus';
   import Search from '@lucide/svelte/icons/search';
+  import X from '@lucide/svelte/icons/x';
   import { onMount, tick } from 'svelte';
   import { flip } from 'svelte/animate';
   import { prefersReducedMotion } from 'svelte/motion';
   import { slide } from 'svelte/transition';
-  import { describeError } from '../lib/messages';
   import type { Task, TaskCounts, TaskFilter } from '../api/types';
+  import { formatDate } from '../lib/format';
+  import { describeError } from '../lib/messages';
   import type { TasksState } from '../state/tasks.svelte';
   import DeleteDialog from './DeleteDialog.svelte';
   import Pagination from './Pagination.svelte';
   import TaskDialog from './TaskDialog.svelte';
   import TaskItem from './TaskItem.svelte';
+  import TaskSort from './TaskSort.svelte';
 
   let { tasks }: { tasks: TasksState } = $props();
 

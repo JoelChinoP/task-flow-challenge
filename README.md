@@ -126,9 +126,9 @@ Con el proyecto en marcha:
 | `pnpm test:recovery` | Lo anterior, y además detiene el worker y RabbitMQ y verifica que las métricas se recuperan |
 | `pnpm test:e2e` | Recorrido en Chromium. Necesita `playwright-cli` 0.1.21 |
 
-Los de humo y recuperación solo usan Bash y Docker: `scripts/smoke.sh` funciona sin Node.
+Los de humo y recuperación solo usan Bash, curl y Docker: `scripts/smoke.sh` funciona sin Node.
 
-[GitHub Actions](.github/workflows/ci.yml) está configurado para ejecutar estas comprobaciones y las de Terraform en cada cambio.
+[GitHub Actions](.github/workflows/ci.yml) está configurado para ejecutar estas comprobaciones y las de Terraform en cada *pull request* y en cada cambio de `main`. No calcula cobertura.
 
 ## Observabilidad
 
