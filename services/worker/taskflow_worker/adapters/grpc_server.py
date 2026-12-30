@@ -11,6 +11,7 @@ from grpc_health.v1.health import aio as health_aio
 from grpc_health.v1.health_pb2 import HealthCheckResponse
 
 from taskflow_worker.application import TaskProjection
+from taskflow_worker.config import set_trace_id
 from taskflow_worker.domain import parse_uuid
 
 logger = logging.getLogger(__name__)
@@ -26,6 +27,7 @@ class AnalyticsService(analytics_pb2_grpc.AnalyticsServiceServicer):
         self._projection = projection
 
     async def GetReport(self, request, context):
+        set_trace_id(dict(context.invocation_metadata()).get("x-request-id"))
         try:
             owner_id = parse_uuid(request.user_id)
         except ValueError:
@@ -45,6 +47,7 @@ class AnalyticsService(analytics_pb2_grpc.AnalyticsServiceServicer):
             average_resolution_seconds=report.average_resolution_seconds,
         )
         response.generated_at.FromDatetime(datetime.now(UTC))
+        logger.info("report_served")
         return response
 
 

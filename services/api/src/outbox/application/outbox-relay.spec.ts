@@ -29,6 +29,7 @@ const events = (count: number): PendingEvent[] =>
     id: `event-${index}`,
     routingKey: 'task.created',
     payload: new Uint8Array(),
+    traceId: null,
   }));
 
 describe('OutboxRelay', () => {

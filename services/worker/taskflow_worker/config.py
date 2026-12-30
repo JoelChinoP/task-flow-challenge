@@ -1,9 +1,12 @@
 """Settings from the environment. Error messages never include the values."""
 
+import json
 import logging
 import os
+import re
 import sys
 from collections.abc import Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -55,12 +58,33 @@ def _url(env: Mapping[str, str], name: str, *schemes: str) -> str:
     return value
 
 
+# Id of the request behind the event or the call in progress, as the API names it.
+trace_id: ContextVar[str | None] = ContextVar("trace_id", default=None)
+_TRACE_ID = re.compile(r"[0-9a-f]{32}")
+
+
+def set_trace_id(value: object) -> None:
+    """Tags the logs of the current task. A malformed id is dropped, because it is logged."""
+    trace_id.set(value if isinstance(value, str) and _TRACE_ID.fullmatch(value) else None)
+
+
+class JsonFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        entry = {
+            "time": self.formatTime(record),
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+            "traceId": trace_id.get(),
+            "exception": self.formatException(record.exc_info) if record.exc_info else None,
+        }
+        return json.dumps({key: value for key, value in entry.items() if value is not None})
+
+
 def configure_logging() -> None:
-    logging.basicConfig(
-        stream=sys.stdout,
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(JsonFormatter())
+    logging.basicConfig(level=logging.INFO, handlers=[handler])
     # The consumer reports broker failures itself; these add tracebacks for each one.
     for name in ("aio_pika", "aiormq"):
         logging.getLogger(name).setLevel(logging.CRITICAL)

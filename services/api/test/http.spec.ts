@@ -6,6 +6,7 @@ import { AuthModule } from '../src/auth/auth.module.js';
 import { AppConfig } from '../src/config/app-config.js';
 import { ConfigModule } from '../src/config/config.module.js';
 import { configureApp, createHttpAdapter } from '../src/configure-app.js';
+import { currentTraceId } from '../src/shared/trace.js';
 import { DatabaseModule } from '../src/database/database.module.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { HealthModule } from '../src/health/health.module.js';
@@ -74,7 +75,13 @@ describe('HTTP API', () => {
       ...(payload && { payload }),
       ...(token && { headers: { authorization: `Bearer ${token}` } }),
     });
-    return { status: response.statusCode, body: response.body ? response.json() : null };
+    const body = response.body ? response.json() : null;
+    // Every error names its request. Checked here, so each test compares only its own fields.
+    if (response.statusCode >= 400) {
+      expect(body.traceId).toBe(response.headers['x-request-id']);
+      delete body.traceId;
+    }
+    return { status: response.statusCode, body };
   }
 
   async function register(email: string): Promise<string> {
@@ -260,6 +267,42 @@ describe('HTTP API', () => {
       status: 503,
       body: { statusCode: 503, code: 'REPORT_UNAVAILABLE' },
     });
+  });
+
+  it('follows a request by the id that the proxy gave it', async () => {
+    const traceId = 'ab'.repeat(16);
+    const headers = {
+      authorization: `Bearer ${await register('ana@example.com')}`,
+      'x-request-id': traceId,
+    };
+    let seenWhileStoring: string | undefined;
+    const insert = tasks.insert.bind(tasks);
+    jest.spyOn(tasks, 'insert').mockImplementation((task) => {
+      seenWhileStoring = currentTraceId();
+      return insert(task);
+    });
+
+    const url = '/api/v1/tasks';
+    const created = await app.inject({
+      method: 'POST',
+      url,
+      headers,
+      payload: { title: 'Traced' },
+    });
+    expect(created.headers['x-request-id']).toBe(traceId);
+    expect(seenWhileStoring).toBe(traceId);
+
+    const rejected = await app.inject({ method: 'POST', url, headers, payload: { title: '' } });
+    expect(rejected.json()).toMatchObject({ code: 'VALIDATION_ERROR', traceId });
+  });
+
+  it('replaces a trace id that is not well formed', async () => {
+    const response = await app.inject({
+      url: '/api/v1/tasks',
+      headers: { 'x-request-id': 'not an id' },
+    });
+    expect(response.headers['x-request-id']).toMatch(/^[0-9a-f]{32}$/);
+    expect(response.json().traceId).toBe(response.headers['x-request-id']);
   });
 
   it('logs an unexpected error without leaking it', async () => {

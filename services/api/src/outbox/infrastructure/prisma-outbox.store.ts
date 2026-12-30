@@ -13,7 +13,7 @@ export class PrismaOutboxStore extends OutboxStore {
       where: { publishedAt: null },
       orderBy: { sequence: 'asc' },
       take: limit,
-      select: { id: true, routingKey: true, payload: true },
+      select: { id: true, routingKey: true, payload: true, traceId: true },
     });
   }
 

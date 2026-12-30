@@ -2,6 +2,8 @@ export interface PendingEvent {
   id: string;
   routingKey: string;
   payload: Uint8Array;
+  /** Request that caused the event. */
+  traceId: string | null;
 }
 
 export abstract class OutboxStore {

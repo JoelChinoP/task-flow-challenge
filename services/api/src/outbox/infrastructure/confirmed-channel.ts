@@ -13,7 +13,7 @@ export class ConfirmedChannel {
     });
   }
 
-  publish({ id, routingKey, payload }: PendingEvent): Promise<void> {
+  publish({ id, routingKey, payload, traceId }: PendingEvent): Promise<void> {
     return new Promise((resolve, reject) => {
       this.channel.publish(
         EXCHANGE,
@@ -25,6 +25,7 @@ export class ConfirmedChannel {
           messageId: id,
           contentType: 'application/x-protobuf',
           type: routingKey,
+          ...(traceId && { correlationId: traceId }),
         },
         (error: Error | null) => {
           // RabbitMQ also acks unroutable messages, but always returns them first.

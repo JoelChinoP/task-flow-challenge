@@ -3,6 +3,7 @@ import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { type TaskPage, type TaskQuery, TaskRepository } from '../application/task.repository.js';
 import { type NewTask, Task, type TaskChange, type TaskEvent } from '../domain/task.js';
+import { currentTraceId } from '../../shared/trace.js';
 import { toOutboxRow } from './task-event.mapper.js';
 
 @Injectable()
@@ -105,5 +106,7 @@ function matching(
 /** The id is requested first because it is also part of the encoded payload. */
 async function storeEvent(tx: Prisma.TransactionClient, event: TaskEvent): Promise<void> {
   const [row] = await tx.$queryRaw<[{ id: string }]>`SELECT uuidv7() AS id`;
-  await tx.outboxEvent.create({ data: toOutboxRow(row.id, event) });
+  await tx.outboxEvent.create({
+    data: { ...toOutboxRow(row.id, event), traceId: currentTraceId() ?? null },
+  });
 }

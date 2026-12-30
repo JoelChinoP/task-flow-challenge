@@ -15,7 +15,12 @@ class FakeChannel extends EventEmitter {
   }
 }
 
-const event = { id: 'event-1', routingKey: 'task.created', payload: new Uint8Array([1]) };
+const event = {
+  id: 'event-1',
+  routingKey: 'task.created',
+  payload: new Uint8Array([1]),
+  traceId: 'a'.repeat(32),
+};
 
 describe('ConfirmedChannel', () => {
   let channel: FakeChannel;
@@ -41,6 +46,7 @@ describe('ConfirmedChannel', () => {
           messageId: 'event-1',
           contentType: 'application/x-protobuf',
           type: 'task.created',
+          correlationId: 'a'.repeat(32),
         },
       },
     ]);

@@ -132,7 +132,14 @@ Los de humo y recuperación solo usan Bash, curl y Docker: `scripts/smoke.sh` fu
 
 ## Observabilidad
 
-- **Registros:** la API y Nginx escriben JSON. Nginx anota ruta, estado y duración, pero nunca los parámetros, porque una búsqueda puede contener datos privados.
+- **Registros:** los tres servicios escriben JSON. Nginx anota ruta, estado y duración, pero nunca los parámetros, porque una búsqueda puede contener datos privados.
+- **Traza:** cada petición recibe un identificador que viaja por HTTP, gRPC y RabbitMQ. Aparece en la cabecera `X-Request-Id`, en el campo `traceId` de los errores y en los registros de los tres servicios:
+
+  ```bash
+  docker compose logs | grep 9697ba2b7e0362983337b794ca0bb235
+  ```
+
+  Con el de una tarea creada, la búsqueda muestra la petición en Nginx y el evento procesado en el worker.
 - **Eventos acumulados:** `scripts/metrics.sh` muestra los pendientes en la outbox, la antigüedad del primero y la profundidad de cada cola, incluida la DLQ.
 
 ## Límites conocidos
@@ -147,5 +154,5 @@ Los de humo y recuperación solo usan Bash, curl y Docker: `scripts/smoke.sh` fu
 
 1. **Recuperar métricas sin intervención:** reenvío de la DLQ y reconstrucción de la proyección desde las tareas.
 2. **Terraform del resto de AWS:** hoy cubre [la red y sus reglas de acceso](infrastructure/terraform/README.md); faltan cómputo, datos, CDN e IAM.
-3. **Observabilidad:** trazas desde la petición hasta el evento, y alertas sobre la outbox y la DLQ.
+3. **Observabilidad:** OpenTelemetry sobre el identificador de traza actual, para ver tiempos por tramo, y alertas sobre la outbox y la DLQ.
 4. **Refresco y revocación de sesiones**, y pruebas de carga para decidir si separar el consumidor del servidor gRPC.

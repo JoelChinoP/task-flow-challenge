@@ -1,6 +1,7 @@
 """Retry policy and the ack / dead-letter decision, without services."""
 
 import asyncio
+import json
 import logging
 
 import pytest
@@ -8,6 +9,7 @@ from factories import message
 
 from taskflow_worker.adapters.amqp import EventConsumer
 from taskflow_worker.application import ApplyTaskEvent
+from taskflow_worker.config import JsonFormatter
 
 
 class FlakyProjection:
@@ -25,8 +27,9 @@ class FlakyProjection:
 class Delivery:
     message_id = "message"
 
-    def __init__(self, body: bytes) -> None:
+    def __init__(self, body: bytes, correlation_id: str | None = None) -> None:
         self.body = body
+        self.correlation_id = correlation_id
         self.settled: list[str] = []
 
     async def ack(self) -> None:
@@ -48,6 +51,25 @@ def consume(projection, body=None, *, retry_delays=(0, 0), stop_after=None) -> l
         return delivery.settled
 
     return asyncio.run(scenario())
+
+
+def test_logs_carry_the_trace_id_of_the_message():
+    seen = []
+
+    class Projection:
+        async def apply(self, event) -> bool:
+            seen.append(JsonFormatter().format(logging.makeLogRecord({"msg": "applying"})))
+            return True
+
+    async def scenario(correlation_id) -> None:
+        consumer = EventConsumer("", ApplyTaskEvent(Projection(), asyncio.Event()))
+        await consumer.on_message(Delivery(message().SerializeToString(), correlation_id))
+
+    asyncio.run(scenario("ab" * 16))
+    asyncio.run(scenario("not an id\ninjected"))
+
+    assert json.loads(seen[0])["traceId"] == "ab" * 16
+    assert "traceId" not in json.loads(seen[1])
 
 
 @pytest.mark.parametrize("failures", [0, 1, 2])

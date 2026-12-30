@@ -12,6 +12,7 @@ from google.protobuf.message import DecodeError
 from google.protobuf.timestamp_pb2 import Timestamp
 
 from taskflow_worker.application import ApplyTaskEvent, Outcome
+from taskflow_worker.config import set_trace_id
 from taskflow_worker.domain import InvalidEvent, TaskEvent, TaskStatus, parse_uuid
 
 logger = logging.getLogger(__name__)
@@ -161,6 +162,7 @@ class EventConsumer:
             self._in_flight.discard(task)
 
     async def _settle(self, message: AbstractIncomingMessage) -> None:
+        set_trace_id(message.correlation_id)
         try:
             event = decode_event(message.body)
         except InvalidEvent as error:

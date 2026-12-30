@@ -51,8 +51,22 @@ Salvo `health` y `auth`, todas exigen `Authorization: Bearer <accessToken>` y re
 
 // Error. `details` solo aparece con VALIDATION_ERROR
 {"statusCode":400,"code":"VALIDATION_ERROR","message":"Request validation failed",
+ "traceId":"9697ba2b7e0362983337b794ca0bb235",
  "details":["title must be longer than or equal to 1 characters"]}
 ```
+
+## Identificador de traza
+
+Nginx asigna a cada petición un identificador de 32 caracteres hexadecimales. Un valor enviado por el cliente se sustituye.
+
+| Tramo | Dónde viaja |
+|---|---|
+| Nginx → API | Cabecera `X-Request-Id` |
+| API → cliente | Cabecera `X-Request-Id` en toda respuesta y campo `traceId` en los errores |
+| API → worker, gRPC | Metadato `x-request-id` |
+| API → worker, AMQP | Propiedad `correlation_id` del mensaje; se guarda con el evento en la outbox |
+
+Los tres servicios lo escriben como `traceId` en sus registros, en JSON. El worker descarta un valor mal formado.
 
 Códigos genéricos: `VALIDATION_ERROR` (400), `UNAUTHENTICATED` (401), `NOT_FOUND` (404, ruta), `TOO_MANY_REQUESTS` (429, emitido por Nginx en `/auth`), `INTERNAL_ERROR` (500), `SERVICE_UNAVAILABLE` (503, solo en `health`). Nginx puede devolver 502/504 sin cuerpo JSON.
 
@@ -77,7 +91,7 @@ Cuerpo: [`events.v1.TaskEvent`](proto/events/v1/task_event.proto) binario.
 
 La topología se declara en `infrastructure/rabbitmq` y RabbitMQ la carga al arrancar. **Los servicios no declaran recursos**: sus usuarios no tienen permiso `configure`. La API solo escribe en `taskflow.events`; el worker solo lee de `analytics.tasks`.
 
-Publicación: persistente, `mandatory`, con confirmación, `message_id` igual a `event_id`, `content_type=application/x-protobuf` y `type` igual a la ruta. Un mensaje devuelto o sin confirmar sigue pendiente en la outbox.
+Publicación: persistente, `mandatory`, con confirmación, `message_id` igual a `event_id`, `content_type=application/x-protobuf`, `type` igual a la ruta y `correlation_id` con el identificador de traza. Un mensaje devuelto o sin confirmar sigue pendiente en la outbox.
 
 Consumo: confirmación manual después del commit. Un mensaje inválido se rechaza sin reencolar (DLQ). Un fallo transitorio se reintenta con espera creciente y un número limitado de intentos; al agotarlos, DLQ.
 

@@ -10,6 +10,7 @@ import { loadSync } from '@grpc/proto-loader';
 import { Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { AppConfig } from '../../config/app-config.js';
 import { PROTO_DIR } from '../../contracts.js';
+import { currentTraceId, TRACE_HEADER } from '../../shared/trace.js';
 import {
   type Report,
   ReportGateway,
@@ -78,6 +79,8 @@ export class GrpcReportGateway extends ReportGateway implements OnApplicationShu
   private call(userId: string): Promise<GetReportResponse> {
     // Within the deadline, wait for a reconnection instead of failing at once.
     const metadata = new Metadata({ waitForReady: true });
+    const traceId = currentTraceId();
+    if (traceId) metadata.set(TRACE_HEADER, traceId);
     return new Promise((resolve, reject) => {
       this.client.getReport(
         { userId },

@@ -92,6 +92,7 @@ register luis; LUIS=$TOKEN
 request "$LUIS" GET /tasks;                   expect 200 "second account sees no tasks" '"items":[]'
 set_status "$LUIS" "$THIRD" COMPLETED;        expect 404 "cannot change a foreign task" TASK_NOT_FOUND
 request "$LUIS" DELETE "/tasks/$THIRD";       expect 404 "cannot delete a foreign task" TASK_NOT_FOUND
+[[ $(field traceId) =~ ^[0-9a-f]{32}$ ]] && pass "errors carry a trace id" || fail "errors carry a trace id"
 wait_report "$LUIS" 0 0 "second account has its own metrics"
 
 if [ "${1:-}" = "--recovery" ]; then

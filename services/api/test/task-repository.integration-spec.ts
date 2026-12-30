@@ -3,6 +3,7 @@ import { PrismaService } from '../src/database/prisma.service.js';
 import type { TaskQuery } from '../src/tasks/application/task.repository.js';
 import { Task } from '../src/tasks/domain/task.js';
 import { PrismaTaskRepository } from '../src/tasks/infrastructure/prisma-task.repository.js';
+import { runWithTraceId } from '../src/shared/trace.js';
 
 const details = (title: string) => ({ title, description: null, dueAt: null });
 const minutesAfter = (date: Date, minutes: number) => new Date(date.getTime() + minutes * 60_000);
@@ -119,6 +120,17 @@ const databaseUrl = process.env['TEST_DATABASE_URL'];
     expect(await list({ pageSize: 3, page: 9 })).toMatchObject({ items: 'A', page: 2, total: 4 });
 
     await prisma.user.deleteMany({ where: { id: { in: [ana!.id, bob!.id] } } });
+  });
+
+  it('stores the trace id of the request with the event', async () => {
+    const traceId = 'cd'.repeat(16);
+    const { id } = await runWithTraceId(traceId, async () => {
+      return (await repository.insert(Task.create(ownerId, details('Traced'), now))).props;
+    });
+    const [event] = await prisma.$queryRaw<{ trace_id: string }[]>`
+      SELECT trace_id FROM outbox_events ORDER BY sequence DESC LIMIT 1`;
+    expect(event?.trace_id).toBe(traceId);
+    await repository.update(id, ownerId, (current) => current.delete(now));
   });
 
   it('hides a deleted task but keeps its row', async () => {

@@ -5,7 +5,7 @@ import {
   HttpException,
   Logger,
 } from '@nestjs/common';
-import type { FastifyReply } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AppError, type AppErrorCode } from '../shared/app-error.js';
 import type { ErrorResponse } from './error.response.js';
 
@@ -29,11 +29,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (body.statusCode === 500) {
       this.logger.error(exception instanceof Error ? exception.stack : exception);
     }
-    void host.switchToHttp().getResponse<FastifyReply>().status(body.statusCode).send(body);
+    const http = host.switchToHttp();
+    const traceId = http.getRequest<FastifyRequest>().id;
+    void http
+      .getResponse<FastifyReply>()
+      .status(body.statusCode)
+      .send({ ...body, traceId });
   }
 }
 
-export function toErrorResponse(exception: unknown): ErrorResponse {
+/** The trace id is added when the response is sent. */
+type ErrorBody = Omit<ErrorResponse, 'traceId'>;
+
+export function toErrorResponse(exception: unknown): ErrorBody {
   if (exception instanceof AppError) {
     const { code, message } = exception;
     if (code === 'VALIDATION_ERROR') return validationError([message]);
@@ -52,7 +60,7 @@ export function toErrorResponse(exception: unknown): ErrorResponse {
   return { statusCode: 500, code: 'INTERNAL_ERROR', message: 'Internal server error' };
 }
 
-export function validationError(details: string[]): ErrorResponse {
+export function validationError(details: string[]): ErrorBody {
   return {
     statusCode: 400,
     code: 'VALIDATION_ERROR',

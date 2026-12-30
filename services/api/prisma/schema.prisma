@@ -54,6 +54,8 @@ model OutboxEvent {
   id          String    @unique @db.Uuid
   routingKey  String    @map("routing_key") @db.VarChar(255)
   payload     Bytes
+  /// Request that caused the event, to follow it in the logs of every service.
+  traceId     String?   @map("trace_id") @db.VarChar(32)
   createdAt   DateTime  @map("created_at") @db.Timestamptz(3)
   publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
 
