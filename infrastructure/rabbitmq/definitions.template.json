@@ -3,14 +3,12 @@
   "users": [
     {
       "name": "taskflow_api",
-      "password_hash": "@API_HASH@",
-      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "password": "@API_PASSWORD@",
       "tags": []
     },
     {
       "name": "taskflow_worker",
-      "password_hash": "@WORKER_HASH@",
-      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "password": "@WORKER_PASSWORD@",
       "tags": []
     }
   ],

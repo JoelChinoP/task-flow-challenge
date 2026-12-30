@@ -10,3 +10,4 @@ docs
 **/.ruff_cache
 **/.env
 **/.env.*
+.volumes

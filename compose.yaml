@@ -8,8 +8,22 @@ x-hardened: &hardened
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
 
+x-postgres: &postgres
+  image: postgres:19.0-alpine
+  restart: unless-stopped
+  healthcheck:
+    # TCP on purpose: the init phase only listens on the socket.
+    test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+    interval: 3s
+    timeout: 3s
+    retries: 20
+    start_period: 30s
+  depends_on:
+    setup: { condition: service_completed_successfully }
+
+# All local state lives in .volumes, which is not in Git.
 services:
-  # One-shot: writes local credentials to per-service volumes, then exits.
+  # One-shot: writes the local credentials, then exits.
   setup:
     image: rabbitmq:4.4.2-alpine # already needed, and it ships openssl
     entrypoint: ["sh", "/setup/init-secrets.sh"]
@@ -18,38 +32,38 @@ services:
     volumes:
       - ./infrastructure/setup/init-secrets.sh:/setup/init-secrets.sh:ro
       - ./infrastructure/rabbitmq/definitions.template.json:/setup/definitions.template.json:ro
-      - postgres-secrets:/secrets/postgres
-      - rabbitmq-secrets:/secrets/rabbitmq
-      - api-secrets:/secrets/api
-      - worker-secrets:/secrets/worker
+      - ./.volumes/secrets:/secrets
 
-  postgres:
-    image: postgres:19.0-alpine
-    restart: unless-stopped
+  # One database per service: only its owner has the password and shares a network with it.
+  tasks-db:
+    <<: *postgres
     environment:
-      POSTGRES_PASSWORD_FILE: /run/taskflow/admin_password
+      POSTGRES_DB: tasks
+      POSTGRES_USER: taskflow_api
+      POSTGRES_PASSWORD_FILE: /run/taskflow/password
     volumes:
-      - postgres-data:/var/lib/postgresql
-      - postgres-secrets:/run/taskflow:ro
-      - ./infrastructure/postgres/10-create-databases.sh:/docker-entrypoint-initdb.d/10-create-databases.sh:ro
-    networks: [backend]
-    healthcheck:
-      # TCP on purpose: the init phase only listens on the socket.
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
-      start_period: 30s
-    depends_on:
-      setup: { condition: service_completed_successfully }
+      - ./.volumes/postgres/tasks:/var/lib/postgresql
+      - ./.volumes/secrets/tasks-db:/run/taskflow:ro
+    networks: [tasks]
+
+  analytics-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: analytics
+      POSTGRES_USER: taskflow_worker
+      POSTGRES_PASSWORD_FILE: /run/taskflow/password
+    volumes:
+      - ./.volumes/postgres/analytics:/var/lib/postgresql
+      - ./.volumes/secrets/analytics-db:/run/taskflow:ro
+    networks: [analytics]
 
   rabbitmq:
     image: rabbitmq:4.4.2-alpine
     hostname: rabbitmq # the data directory is named after the node
     restart: unless-stopped
     volumes:
-      - rabbitmq-data:/var/lib/rabbitmq
-      - rabbitmq-secrets:/run/taskflow:ro
+      - ./.volumes/rabbitmq:/var/lib/rabbitmq
+      - ./.volumes/secrets/rabbitmq:/run/taskflow:ro
       - ./infrastructure/rabbitmq/30-taskflow.conf:/etc/rabbitmq/conf.d/30-taskflow.conf:ro
     networks: [backend]
     healthcheck:
@@ -62,6 +76,20 @@ services:
     depends_on:
       setup: { condition: service_completed_successfully }
 
+  # Each service migrates its own database, once, before it starts.
+  worker-migrate:
+    <<: *hardened
+    restart: "no"
+    build: { context: ., dockerfile: services/worker/Dockerfile }
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL_FILE: /run/taskflow/database_url
+    volumes:
+      - ./.volumes/secrets/worker:/run/taskflow:ro
+    networks: [analytics]
+    depends_on:
+      analytics-db: { condition: service_healthy }
+
   worker:
     <<: *hardened
     build: { context: ., dockerfile: services/worker/Dockerfile }
@@ -71,17 +99,30 @@ services:
       AMQP_URL_FILE: /run/taskflow/amqp_url
       GRPC_PORT: "50051"
     volumes:
-      - worker-secrets:/run/taskflow:ro
-    networks: [backend]
+      - ./.volumes/secrets/worker:/run/taskflow:ro
+    networks: [backend, analytics]
     healthcheck:
-      test: ["CMD", "python", "-m", "taskflow_worker.healthcheck"]
+      test: ["CMD", "/app/.venv/bin/python", "-m", "taskflow_worker.healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 40s
       start_interval: 2s
     depends_on:
-      postgres: { condition: service_healthy }
+      worker-migrate: { condition: service_completed_successfully }
+
+  api-migrate:
+    <<: *hardened
+    restart: "no"
+    build: { context: ., dockerfile: services/api/Dockerfile }
+    command: ["node_modules/prisma/build/index.js", "migrate", "deploy"]
+    environment:
+      DATABASE_URL_FILE: /run/taskflow/database_url
+    volumes:
+      - ./.volumes/secrets/api:/run/taskflow:ro
+    networks: [tasks]
+    depends_on:
+      tasks-db: { condition: service_healthy }
 
   api:
     <<: *hardened
@@ -93,12 +134,12 @@ services:
       ANALYTICS_GRPC_URL: worker:50051
       PORT: "3000"
     volumes:
-      - api-secrets:/run/taskflow:ro
-    networks: [edge, backend]
+      - ./.volumes/secrets/api:/run/taskflow:ro
+    networks: [edge, backend, tasks]
     healthcheck:
       test:
         - CMD
-        - node
+        - /nodejs/bin/node
         - -e
         - fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))
       interval: 10s
@@ -108,7 +149,7 @@ services:
       start_interval: 2s
     # RabbitMQ and the worker are not required: tasks keep working without them.
     depends_on:
-      postgres: { condition: service_healthy }
+      api-migrate: { condition: service_completed_successfully }
 
   web:
     <<: *hardened
@@ -131,11 +172,7 @@ networks:
   edge:
   backend:
     internal: true
-
-volumes:
-  postgres-data:
-  postgres-secrets:
-  rabbitmq-data:
-  rabbitmq-secrets:
-  api-secrets:
-  worker-secrets:
+  tasks:
+    internal: true
+  analytics:
+    internal: true
