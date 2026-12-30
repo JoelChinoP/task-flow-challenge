@@ -14,5 +14,6 @@ export default defineConfig({
     env: { TZ: 'America/Lima' },
     include: ['tests/**/*.test.ts'],
     unstubGlobals: true,
+    coverage: { include: ['src/**/*.{ts,svelte}'], reporter: ['text', 'html'] },
   },
 });

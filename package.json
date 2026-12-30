@@ -4,5 +4,23 @@
   "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": ">=26.15.1"
+  },
+  "scripts": {
+    "lint": "pnpm -r lint && cd services/worker && uv run ruff check",
+    "format": "pnpm -r format && cd services/worker && uv run ruff format",
+    "format:check": "pnpm -r format:check && cd services/worker && uv run ruff format --check",
+    "typecheck": "pnpm --filter @taskflow/api typecheck && pnpm --filter @taskflow/web check",
+    "test": "pnpm test:api && pnpm test:web && pnpm test:worker",
+    "test:api": "pnpm --filter @taskflow/api test",
+    "test:web": "pnpm --filter @taskflow/web test",
+    "test:worker": "cd services/worker && scripts/generate_protos.sh && uv run pytest",
+    "test:integration": "scripts/with-postgres.sh pnpm --filter @taskflow/api test:integration:migrated && scripts/with-postgres.sh services/worker/scripts/test_with_postgres.sh",
+    "test:smoke": "scripts/smoke.sh",
+    "test:recovery": "scripts/smoke.sh --recovery",
+    "test:e2e": "scripts/e2e.sh",
+    "coverage": "pnpm coverage:api && pnpm coverage:web && pnpm coverage:worker",
+    "coverage:api": "scripts/with-postgres.sh pnpm --filter @taskflow/api coverage",
+    "coverage:web": "pnpm --filter @taskflow/web coverage",
+    "coverage:worker": "scripts/with-postgres.sh services/worker/scripts/test_with_postgres.sh --cov"
   }
 }

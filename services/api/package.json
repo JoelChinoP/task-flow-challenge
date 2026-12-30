@@ -9,6 +9,8 @@
     "start": "node dist/main.js",
     "test": "prisma generate && node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --selectProjects unit",
     "test:integration": "prisma generate && node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --selectProjects integration",
+    "test:integration:migrated": "DATABASE_URL=$TEST_DATABASE_URL prisma migrate deploy && pnpm test:integration",
+    "coverage": "DATABASE_URL=$TEST_DATABASE_URL prisma migrate deploy && prisma generate && node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --coverage",
     "typecheck": "prisma generate && tsc --noEmit",
     "lint": "oxlint --deny-warnings",
     "format": "oxfmt",

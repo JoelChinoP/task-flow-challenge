@@ -17,6 +17,7 @@ dependencies = [
 dev = [
     "grpcio-tools==1.86.1",
     "pytest==9.2.0",
+    "pytest-cov==7.1.0",
     "ruff==0.17.8",
 ]
 
@@ -26,6 +27,10 @@ package = false
 [tool.pytest.ini_options]
 pythonpath = [".", "generated"]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["taskflow_worker"]
+branch = true
 
 [tool.ruff]
 line-length = 100
