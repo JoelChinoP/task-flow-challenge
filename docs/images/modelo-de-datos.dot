@@ -1,0 +1,77 @@
+// Data model of TaskFlow. Sources: services/api/prisma/schema.prisma and its migrations,
+// services/worker/taskflow_worker/adapters/postgres.py.
+digraph DER {
+  graph [rankdir=LR, bgcolor="white", pad=0.35, nodesep=0.5, ranksep=1.1, fontname="Noto Sans", fontsize=18,
+         compound=true, label=<<B>TaskFlow · modelo de datos</B><BR/><FONT POINT-SIZE="12">Línea continua: clave foránea. Línea discontinua: relación lógica por eventos, sin clave foránea entre bases.   PK clave primaria · UK única · FK clave foránea</FONT><BR/> >, labelloc=t, fontcolor="#16302a"];
+  node [shape=plain, fontname="Noto Sans", fontsize=13, fontcolor="#16302a"];
+  edge [fontname="Noto Sans", fontsize=12, fontcolor="#16302a", color="#2c574c", arrowsize=0.9];
+
+  subgraph cluster_tasks {
+    label="tasks-db · base «tasks» · dueña: API (Prisma)"; style="rounded,filled"; fillcolor="#eff4f2"; color="#c6d3ce"; fontsize=14; margin=18;
+  users [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#2c574c" BGCOLOR="white">
+    <TR><TD COLSPAN="3" BGCOLOR="#12372f"><FONT COLOR="white"><B>users</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id_l"><FONT COLOR="#0b6452"><B>PK</B></FONT></TD><TD ALIGN="LEFT">id</TD><TD ALIGN="LEFT" PORT="id_r"><FONT COLOR="#4b5f58">uuid · uuidv7()</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="email_l"><FONT COLOR="#0b6452"><B>UK</B></FONT></TD><TD ALIGN="LEFT">email</TD><TD ALIGN="LEFT" PORT="email_r"><FONT COLOR="#4b5f58">varchar(254)</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="password_hash_l"> </TD><TD ALIGN="LEFT">password_hash</TD><TD ALIGN="LEFT" PORT="password_hash_r"><FONT COLOR="#4b5f58">text</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="created_at_l"> </TD><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT" PORT="created_at_r"><FONT COLOR="#4b5f58">timestamptz</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="updated_at_l"> </TD><TD ALIGN="LEFT">updated_at</TD><TD ALIGN="LEFT" PORT="updated_at_r"><FONT COLOR="#4b5f58">timestamptz</FONT></TD></TR>
+  </TABLE>>];
+  tasks [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#2c574c" BGCOLOR="white">
+    <TR><TD COLSPAN="3" BGCOLOR="#12372f"><FONT COLOR="white"><B>tasks</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id_l"><FONT COLOR="#0b6452"><B>PK</B></FONT></TD><TD ALIGN="LEFT">id</TD><TD ALIGN="LEFT" PORT="id_r"><FONT COLOR="#4b5f58">uuid · uuidv7()</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="owner_id_l"><FONT COLOR="#0b6452"><B>FK</B></FONT></TD><TD ALIGN="LEFT">owner_id</TD><TD ALIGN="LEFT" PORT="owner_id_r"><FONT COLOR="#4b5f58">uuid</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="title_l"> </TD><TD ALIGN="LEFT">title</TD><TD ALIGN="LEFT" PORT="title_r"><FONT COLOR="#4b5f58">varchar(200)</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="description_l"> </TD><TD ALIGN="LEFT">description</TD><TD ALIGN="LEFT" PORT="description_r"><FONT COLOR="#4b5f58">varchar(2000) · null</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="due_at_l"> </TD><TD ALIGN="LEFT">due_at</TD><TD ALIGN="LEFT" PORT="due_at_r"><FONT COLOR="#4b5f58">timestamptz · null</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="status_l"> </TD><TD ALIGN="LEFT">status</TD><TD ALIGN="LEFT" PORT="status_r"><FONT COLOR="#4b5f58">PENDING | COMPLETED</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="version_l"> </TD><TD ALIGN="LEFT">version</TD><TD ALIGN="LEFT" PORT="version_r"><FONT COLOR="#4b5f58">integer &gt; 0</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="created_at_l"> </TD><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT" PORT="created_at_r"><FONT COLOR="#4b5f58">timestamptz</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="updated_at_l"> </TD><TD ALIGN="LEFT">updated_at</TD><TD ALIGN="LEFT" PORT="updated_at_r"><FONT COLOR="#4b5f58">timestamptz</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="completed_at_l"> </TD><TD ALIGN="LEFT">completed_at</TD><TD ALIGN="LEFT" PORT="completed_at_r"><FONT COLOR="#4b5f58">timestamptz · null</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="deleted_at_l"> </TD><TD ALIGN="LEFT">deleted_at</TD><TD ALIGN="LEFT" PORT="deleted_at_r"><FONT COLOR="#4b5f58">timestamptz · null</FONT></TD></TR>
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#eff4f2"><FONT POINT-SIZE="11" COLOR="#4b5f58">Borrado lógico con deleted_at.<BR ALIGN="LEFT"/>completed_at tiene valor solo si status = COMPLETED.<BR ALIGN="LEFT"/>Índices: (owner_id, created_at DESC, id DESC) y (owner_id, due_at, id).<BR ALIGN="LEFT"/></FONT></TD></TR>
+  </TABLE>>];
+  outbox [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#2c574c" BGCOLOR="white">
+    <TR><TD COLSPAN="3" BGCOLOR="#12372f"><FONT COLOR="white"><B>outbox_events</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="sequence_l"><FONT COLOR="#0b6452"><B>PK</B></FONT></TD><TD ALIGN="LEFT">sequence</TD><TD ALIGN="LEFT" PORT="sequence_r"><FONT COLOR="#4b5f58">bigint · autoincremental</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id_l"><FONT COLOR="#0b6452"><B>UK</B></FONT></TD><TD ALIGN="LEFT">id</TD><TD ALIGN="LEFT" PORT="id_r"><FONT COLOR="#4b5f58">uuid · SELECT uuidv7()</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="routing_key_l"> </TD><TD ALIGN="LEFT">routing_key</TD><TD ALIGN="LEFT" PORT="routing_key_r"><FONT COLOR="#4b5f58">varchar(255)</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="payload_l"> </TD><TD ALIGN="LEFT">payload</TD><TD ALIGN="LEFT" PORT="payload_r"><FONT COLOR="#4b5f58">bytea · TaskEvent en Protobuf</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="trace_id_l"> </TD><TD ALIGN="LEFT">trace_id</TD><TD ALIGN="LEFT" PORT="trace_id_r"><FONT COLOR="#4b5f58">varchar(32) · null</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="created_at_l"> </TD><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT" PORT="created_at_r"><FONT COLOR="#4b5f58">timestamptz</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="published_at_l"> </TD><TD ALIGN="LEFT">published_at</TD><TD ALIGN="LEFT" PORT="published_at_r"><FONT COLOR="#4b5f58">timestamptz · null</FONT></TD></TR>
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#eff4f2"><FONT POINT-SIZE="11" COLOR="#4b5f58">Se inserta en la misma transacción que el cambio de la tarea.<BR ALIGN="LEFT"/>Índice parcial: sequence donde published_at es null.<BR ALIGN="LEFT"/></FONT></TD></TR>
+  </TABLE>>];
+    { rank=same; tasks; outbox; }
+  }
+  subgraph cluster_analytics {
+    label="analytics-db · base «analytics» · dueño: worker (Alembic)"; style="rounded,filled"; fillcolor="#fbedc9"; color="#f0bd4a"; fontsize=14; margin=18;
+  projection [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#2c574c" BGCOLOR="white">
+    <TR><TD COLSPAN="3" BGCOLOR="#12372f"><FONT COLOR="white"><B>task_projection</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="task_id_l"><FONT COLOR="#0b6452"><B>PK</B></FONT></TD><TD ALIGN="LEFT">task_id</TD><TD ALIGN="LEFT" PORT="task_id_r"><FONT COLOR="#4b5f58">uuid</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="owner_id_l"> </TD><TD ALIGN="LEFT">owner_id</TD><TD ALIGN="LEFT" PORT="owner_id_r"><FONT COLOR="#4b5f58">uuid · índice</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="version_l"> </TD><TD ALIGN="LEFT">version</TD><TD ALIGN="LEFT" PORT="version_r"><FONT COLOR="#4b5f58">integer</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="status_l"> </TD><TD ALIGN="LEFT">status</TD><TD ALIGN="LEFT" PORT="status_r"><FONT COLOR="#4b5f58">PENDING | COMPLETED</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="created_at_l"> </TD><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT" PORT="created_at_r"><FONT COLOR="#4b5f58">timestamptz</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="updated_at_l"> </TD><TD ALIGN="LEFT">updated_at</TD><TD ALIGN="LEFT" PORT="updated_at_r"><FONT COLOR="#4b5f58">timestamptz</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="completed_at_l"> </TD><TD ALIGN="LEFT">completed_at</TD><TD ALIGN="LEFT" PORT="completed_at_r"><FONT COLOR="#4b5f58">timestamptz · null</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="deleted_at_l"> </TD><TD ALIGN="LEFT">deleted_at</TD><TD ALIGN="LEFT" PORT="deleted_at_r"><FONT COLOR="#4b5f58">timestamptz · null</FONT></TD></TR>
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#eff4f2"><FONT POINT-SIZE="11" COLOR="#4b5f58">Solo se actualiza si el evento trae una versión mayor.<BR ALIGN="LEFT"/>Las eliminadas se conservan para ignorar eventos tardíos.<BR ALIGN="LEFT"/></FONT></TD></TR>
+  </TABLE>>];
+  processed [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#2c574c" BGCOLOR="white">
+    <TR><TD COLSPAN="3" BGCOLOR="#12372f"><FONT COLOR="white"><B>processed_events</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="event_id_l"><FONT COLOR="#0b6452"><B>PK</B></FONT></TD><TD ALIGN="LEFT">event_id</TD><TD ALIGN="LEFT" PORT="event_id_r"><FONT COLOR="#4b5f58">uuid</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="processed_at_l"> </TD><TD ALIGN="LEFT">processed_at</TD><TD ALIGN="LEFT" PORT="processed_at_r"><FONT COLOR="#4b5f58">timestamptz · now()</FONT></TD></TR>
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#eff4f2"><FONT POINT-SIZE="11" COLOR="#4b5f58">Descarta eventos repetidos.<BR ALIGN="LEFT"/></FONT></TD></TR>
+  </TABLE>>];
+    { rank=same; projection; processed; }
+  }
+
+  // Foreign key: crow's foot on the "many" side.
+  users:id_r:e -> tasks:owner_id_l:w [dir=both, arrowtail=teetee, arrowhead=crowodot, label="1 : N\nON DELETE CASCADE"];
+
+  // No foreign keys between databases: only events relate them.
+  outbox:id_r:e -> processed:event_id_l:w [style=dashed, color="#a12c1c", fontcolor="#a12c1c", arrowhead=vee, label="RabbitMQ\nmismo event_id"];
+  tasks:id_r:e -> projection:task_id_l:w [style=dashed, color="#a12c1c", fontcolor="#a12c1c", arrowhead=vee, label="copia por eventos\nmismo id de tarea"];
+
+}
