@@ -91,7 +91,7 @@ Cuerpo: [`events.v1.TaskEvent`](proto/events/v1/task_event.proto) binario.
 
 La topología se declara en `infrastructure/rabbitmq` y RabbitMQ la carga al arrancar. **Los servicios no declaran recursos**: sus usuarios no tienen permiso `configure`. La API solo escribe en `taskflow.events`; el worker solo lee de `analytics.tasks`.
 
-Publicación: persistente, `mandatory`, con confirmación, `message_id` igual a `event_id`, `content_type=application/x-protobuf`, `type` igual a la ruta y `correlation_id` con el identificador de traza. Un mensaje devuelto o sin confirmar sigue pendiente en la outbox.
+Publicación: persistente, `mandatory`, con confirmación, `message_id` igual a `event_id`, `content_type=application/x-protobuf`, `type` igual a la ruta y `correlation_id` con el identificador de traza, que falta en los eventos sin petición de origen. Un mensaje devuelto o sin confirmar sigue pendiente en la outbox.
 
 Consumo: confirmación manual después del commit. Un mensaje inválido se rechaza sin reencolar (DLQ). Un fallo transitorio se reintenta con espera creciente y un número limitado de intentos; al agotarlos, DLQ.
 

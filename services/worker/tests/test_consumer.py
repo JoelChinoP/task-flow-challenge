@@ -10,6 +10,7 @@ from factories import message
 from taskflow_worker.adapters.amqp import EventConsumer
 from taskflow_worker.application import ApplyTaskEvent
 from taskflow_worker.config import JsonFormatter
+from taskflow_worker.domain import parse_uuid
 
 
 class FlakyProjection:
@@ -53,23 +54,31 @@ def consume(projection, body=None, *, retry_delays=(0, 0), stop_after=None) -> l
     return asyncio.run(scenario())
 
 
-def test_logs_carry_the_trace_id_of_the_message():
-    seen = []
+def test_each_message_keeps_its_own_trace_id():
+    """Deliveries run interleaved, as with a prefetch above one, and one has a malformed id."""
+    seen = {}
 
     class Projection:
         async def apply(self, event) -> bool:
-            seen.append(JsonFormatter().format(logging.makeLogRecord({"msg": "applying"})))
+            for _ in range(3):
+                await asyncio.sleep(0)
+            entry = json.loads(JsonFormatter().format(logging.makeLogRecord({"msg": "applying"})))
+            seen[event.event_id] = entry.get("traceId")
             return True
 
-    async def scenario(correlation_id) -> None:
+    ids = ["ab" * 16, "cd" * 16, "not an id\ninjected"]
+    events = [message() for _ in ids]
+
+    async def scenario() -> None:
         consumer = EventConsumer("", ApplyTaskEvent(Projection(), asyncio.Event()))
-        await consumer.on_message(Delivery(message().SerializeToString(), correlation_id))
+        async with asyncio.TaskGroup() as group:
+            for event, correlation_id in zip(events, ids, strict=True):
+                delivery = Delivery(event.SerializeToString(), correlation_id)
+                group.create_task(consumer.on_message(delivery))
 
-    asyncio.run(scenario("ab" * 16))
-    asyncio.run(scenario("not an id\ninjected"))
+    asyncio.run(scenario())
 
-    assert json.loads(seen[0])["traceId"] == "ab" * 16
-    assert "traceId" not in json.loads(seen[1])
+    assert [seen[parse_uuid(event.event_id)] for event in events] == ["ab" * 16, "cd" * 16, None]
 
 
 @pytest.mark.parametrize("failures", [0, 1, 2])

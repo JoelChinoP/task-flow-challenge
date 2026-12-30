@@ -78,6 +78,7 @@ describe('HTTP API', () => {
     const body = response.body ? response.json() : null;
     // Every error names its request. Checked here, so each test compares only its own fields.
     if (response.statusCode >= 400) {
+      expect(body.traceId).toMatch(/^[0-9a-f]{32}$/);
       expect(body.traceId).toBe(response.headers['x-request-id']);
       delete body.traceId;
     }

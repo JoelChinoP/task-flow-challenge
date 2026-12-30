@@ -52,6 +52,13 @@ describe('ConfirmedChannel', () => {
     ]);
   });
 
+  it('publishes an event stored before trace ids without one', async () => {
+    const publication = confirmed.publish({ ...event, traceId: null });
+    channel.confirm(null);
+    await publication;
+    expect(channel.published[0]?.options).not.toHaveProperty('correlationId');
+  });
+
   it('fails when the message was returned, even though it is confirmed', async () => {
     const publication = confirmed.publish(event);
     channel.emit('return', { properties: { messageId: 'event-1' } });

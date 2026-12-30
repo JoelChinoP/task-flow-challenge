@@ -11,6 +11,7 @@ from grpc_health.v1.health_pb2 import HealthCheckRequest, HealthCheckResponse
 from grpc_health.v1.health_pb2_grpc import HealthStub
 
 from taskflow_worker.adapters.grpc_server import GrpcServer
+from taskflow_worker.config import trace_id
 from taskflow_worker.domain import Report
 
 
@@ -51,6 +52,25 @@ def test_maps_the_report():
     assert (response.pending_tasks, response.completed_tasks) == (1, 2)
     assert response.average_resolution_seconds == 900
     assert response.generated_at.seconds > 0
+
+
+def test_reads_the_trace_id_of_the_call():
+    class Projection(StubProjection):
+        async def report(self, owner_id) -> Report:
+            self.trace_id = trace_id.get()
+            return await super().report(owner_id)
+
+    projection = Projection(Report(0, 0, None))
+    request = GetReportRequest(user_id=str(uuid4()))
+    metadata = (("x-request-id", "ab" * 16),)
+    call(
+        projection,
+        lambda channel: AnalyticsServiceStub(channel).GetReport(
+            request, timeout=5, metadata=metadata
+        ),
+    )
+
+    assert projection.trace_id == "ab" * 16
 
 
 def test_average_is_unset_without_completed_tasks():

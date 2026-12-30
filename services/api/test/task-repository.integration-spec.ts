@@ -127,9 +127,7 @@ const databaseUrl = process.env['TEST_DATABASE_URL'];
     const { id } = await runWithTraceId(traceId, async () => {
       return (await repository.insert(Task.create(ownerId, details('Traced'), now))).props;
     });
-    const [event] = await prisma.$queryRaw<{ trace_id: string }[]>`
-      SELECT trace_id FROM outbox_events ORDER BY sequence DESC LIMIT 1`;
-    expect(event?.trace_id).toBe(traceId);
+    await expect(prisma.outboxEvent.count({ where: { traceId } })).resolves.toBe(1);
     await repository.update(id, ownerId, (current) => current.delete(now));
   });
 

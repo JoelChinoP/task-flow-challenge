@@ -93,6 +93,19 @@ request "$LUIS" GET /tasks;                   expect 200 "second account sees no
 set_status "$LUIS" "$THIRD" COMPLETED;        expect 404 "cannot change a foreign task" TASK_NOT_FOUND
 request "$LUIS" DELETE "/tasks/$THIRD";       expect 404 "cannot delete a foreign task" TASK_NOT_FOUND
 [[ $(field traceId) =~ ^[0-9a-f]{32}$ ]] && pass "errors carry a trace id" || fail "errors carry a trace id"
+
+# The id that Nginx gives a request must reach the worker with its event, not one sent by the client.
+TRACE=$(curl -sS --max-time 20 -o /dev/null -D - "$BASE/tasks" -H "Authorization: Bearer $ANA" \
+  -H 'Content-Type: application/json' -H 'X-Request-Id: sent-by-the-client' --data '{"title":"traced"}' |
+  tr -d '\r' | sed -n 's/^[Xx]-[Rr]equest-[Ii]d: //p')
+STATUS="" BODY="trace id: $TRACE"
+[[ $TRACE =~ ^[0-9a-f]{32}$ ]] || fail "the proxy names each request"
+for _ in $(seq "$CONVERGENCE_SECONDS"); do
+  docker compose logs --since 5m worker | grep -q "event_processed.*$TRACE" && break
+  sleep 1
+done
+docker compose logs --since 5m worker | grep -q "event_processed.*$TRACE" || fail "the trace id reaches the worker"
+pass "the trace id of a request reaches the worker with its event"
 wait_report "$LUIS" 0 0 "second account has its own metrics"
 
 if [ "${1:-}" = "--recovery" ]; then
